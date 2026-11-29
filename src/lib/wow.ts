@@ -16,18 +16,27 @@ export const CLASS_COLORS: Record<string, string> = {
   'Evoker': '#33937f',
 };
 
-// Owners whose characters always list first on the WoW page, ahead of everyone else's.
+// Owners whose groups come first on the WoW page, in this order, and start open.
 export const PRIORITY_OWNERS = ['Pat', 'Mimi'];
 
-// Character card order everywhere on the WoW page: Pat & Mimi's characters first, then everyone
-// else's; within each group highest level first, then by owner in the order of the filter buttons
-// (owners missing from the list go last), then by name.
-export function sortRoster<T extends { level?: number | null; owner?: string | null; name: string }>(chars: T[], owners: string[]): T[] {
-  const tier = (o?: string | null) => (o && PRIORITY_OWNERS.includes(o) ? 0 : 1);
-  const rank = (o?: string | null) => (o && owners.includes(o) ? owners.indexOf(o) : owners.length);
-  return [...chars].sort((a, b) =>
-    (tier(a.owner) - tier(b.owner)) || ((b.level ?? 0) - (a.level ?? 0))
-    || (rank(a.owner) - rank(b.owner)) || a.name.localeCompare(b.name));
+type Rostered = { level?: number | null; owner?: string | null; name: string };
+export interface OwnerGroup<T> { owner: string; chars: T[] }
+
+// The WoW page shows one group per person. Pat & Mimi's come first (PRIORITY_OWNERS order), then
+// friends' groups, alphabetically. Inside a group: highest level first, then by name.
+export function groupByOwner<T extends Rostered>(chars: T[]): { core: OwnerGroup<T>[]; friends: OwnerGroup<T>[] } {
+  const byOwner = new Map<string, T[]>();
+  const sorted = [...chars].sort((a, b) => ((b.level ?? 0) - (a.level ?? 0)) || a.name.localeCompare(b.name));
+  for (const c of sorted) {
+    const owner = c.owner || 'Others';
+    if (!byOwner.has(owner)) byOwner.set(owner, []);
+    byOwner.get(owner)!.push(c);
+  }
+  const groups = [...byOwner].map(([owner, list]) => ({ owner, chars: list }));
+  return {
+    core: PRIORITY_OWNERS.flatMap((o) => groups.filter((g) => g.owner === o)),
+    friends: groups.filter((g) => !PRIORITY_OWNERS.includes(g.owner)).sort((a, b) => a.owner.localeCompare(b.owner)),
+  };
 }
 
 export const classColor = (name: string) => CLASS_COLORS[name] ?? 'var(--text)';

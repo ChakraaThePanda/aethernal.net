@@ -255,7 +255,7 @@ a.card:hover, a.card:focus-visible {
 .banner .raids td.num { padding-left: 4px; padding-right: 8px; }
 .banner .raids .done { color: var(--ok); font-weight: 600; }
 
-/* One color per person, used by owner tags and the WoW page filter. */
+/* One color per person, used by owner tags, the WoW page boxes and the MTG filter. */
 [data-owner="Pat"] { --owner: #ff7c0a; }  /* Druid orange */
 [data-owner="Mimi"] { --owner: #0070dd; } /* Shaman blue */
 [data-owner="Clo"] { --owner: #aad372; }  /* Hunter green */
@@ -264,7 +264,6 @@ a.card:hover, a.card:focus-visible {
 [data-owner="Mathew"] { --owner: #8788ee; } /* Warlock purple */
 [data-owner="Will"] { --owner: #f48cba; }   /* Paladin pink */
 [data-owner="Sam"] { --owner: #00ff98; }    /* Monk jade */
-[data-owner="Friends"] { --owner: var(--accent); } /* The WoW page's Friends checkbox */
 
 /* Cards set display:grid, which would otherwise override the hidden attribute. */
 [hidden] { display: none !important; }

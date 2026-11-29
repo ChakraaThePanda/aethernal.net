@@ -46,7 +46,7 @@ const sections = [
     <header><div class="ident"><h3 class="cname">{c.name}</h3><div class="line muted">{c.error}</div></div></header>
   </article>
 ) : (
-  <article class="char banner panel" style={`--class: ${color}`} data-filter-item data-owner={c.owner}>
+  <article class="char banner panel" style={`--class: ${color}`}>
     <div class="glow"></div>
     {c.render && (
       <div

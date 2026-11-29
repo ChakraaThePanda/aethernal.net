@@ -1,24 +1,16 @@
 ---
 import Base from '../layouts/Base.astro';
-import ModernCharacter from '../components/ModernCharacter.astro';
-import OwnerFilter from '../components/OwnerFilter.astro';
+import Roster from '../components/Roster.astro';
 import { AETHERNAL_ENABLED, aethernalApi, blizzardCharacters, CURRENT_EXPANSION } from '../data/characters';
-import { PRIORITY_OWNERS, sortRoster } from '../lib/wow';
 import { loadModern } from '../lib/modern';
 
-// Everyone who owns a Battle.net character, for sorting. Only Pat & Mimi (PRIORITY_OWNERS) get a filter
-// button; everyone else's characters are friends', behind one Friends checkbox that starts off.
-// Aethernal owners come from the realm API and are added once it answers.
-const owners = [...new Set(blizzardCharacters.map((c) => c.owner).filter(Boolean))];
-const isFriend = (c: any) => Boolean(c.owner) && !PRIORITY_OWNERS.includes(c.owner);
-
-// Battle.net characters split by game. The Forever tab only shows once a character has
-// game: 'forever' in characters.ts. The page script sorts the Aethernal cards the same way.
+// Battle.net characters split by game, then grouped by person (Pat & Mimi open, friends closed).
+// The Forever tab only shows once a character has game: 'forever' in characters.ts.
 const fetched = loadModern()?.characters;
-const modern = fetched && sortRoster(fetched.filter((c) => (c.game ?? 'modern') === 'modern'), owners);
+const modern = fetched?.filter((c) => (c.game ?? 'modern') === 'modern');
 // Failed Forever lookups are hidden rather than shown as error cards: a character only shows up on
 // the API once it has logged in at level 10+, so until then the section shows a one-line note.
-const forever = sortRoster((fetched ?? []).filter((c) => c.game === 'forever' && !c.error), owners);
+const forever = (fetched ?? []).filter((c) => c.game === 'forever' && !c.error);
 const foreverListed = blizzardCharacters.filter((c) => c.game === 'forever');
 // The first tab is the one shown on load (and when the URL names none).
 const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
@@ -29,65 +21,31 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
   <h1>Our Characters</h1>
   <p class="lead">{AETHERNAL_ENABLED ? `Our characters on Forever, ${CURRENT_EXPANSION} and Aethernal.` : `Our characters on Forever and ${CURRENT_EXPANSION}.`}</p>
 
-  <div class="toolbar">
-    <div class="tabs" role="tablist" aria-label="Game">
-      {foreverListed.length > 0 && <button type="button" role="tab" class="tab" data-section-toggle="Forever" aria-selected={String(firstTab === 'Forever')}>Forever <span class="n" data-count></span></button>}
-      <button type="button" role="tab" class="tab" data-section-toggle={CURRENT_EXPANSION} aria-selected={String(firstTab === CURRENT_EXPANSION)}>{CURRENT_EXPANSION} <span class="n" data-count></span></button>
-      {AETHERNAL_ENABLED && <button type="button" role="tab" class="tab" data-section-toggle="Aethernal" aria-selected="false"><span id="realm-dot" class="realm-dot" hidden></span>Aethernal <span class="n" data-count></span></button>}
-    </div>
-    <OwnerFilter owners={owners} core={PRIORITY_OWNERS} />
+  <div class="tabs" role="tablist" aria-label="Game">
+    {foreverListed.length > 0 && <button type="button" role="tab" class="tab" data-tab="Forever" aria-selected={String(firstTab === 'Forever')}>Forever <span class="n">{forever.length || ''}</span></button>}
+    <button type="button" role="tab" class="tab" data-tab={CURRENT_EXPANSION} aria-selected={String(firstTab === CURRENT_EXPANSION)}>{CURRENT_EXPANSION} <span class="n">{modern?.length || ''}</span></button>
+    {AETHERNAL_ENABLED && <button type="button" role="tab" class="tab" data-tab="Aethernal" aria-selected="false"><span id="realm-dot" class="realm-dot" hidden></span>Aethernal <span class="n" id="aethernal-count"></span></button>}
   </div>
 
   {foreverListed.length > 0 && (
-    <section data-filter-group data-section="Forever" hidden={firstTab !== 'Forever'}>
-      {forever.length ? (
-        <>
-          <div class="chars">
-            {forever.filter((c: any) => !isFriend(c)).map((c: any) => <ModernCharacter c={c} />)}
-          </div>
-          {forever.some(isFriend) && (
-            <div class="friends" data-filter-group>
-              <h2 class="section-title friends-title">Friends</h2>
-              <div class="chars">
-                {forever.filter(isFriend).map((c: any) => <ModernCharacter c={c} />)}
-              </div>
-            </div>
-          )}
-          <p class="panel empty muted" data-filter-empty hidden>No characters here with these filters.</p>
-        </>
-      ) : (
+    <section data-section="Forever" hidden={firstTab !== 'Forever'}>
+      {forever.length ? <Roster chars={forever} /> : (
         <p class="panel empty muted">Forever profiles appear here once they're on Battle.net.</p>
       )}
     </section>
   )}
 
-  <section data-filter-group data-section={CURRENT_EXPANSION} hidden={firstTab !== CURRENT_EXPANSION}>
-    {modern ? (
-      <>
-        <div class="chars">
-          {modern.filter((c: any) => !isFriend(c)).map((c: any) => <ModernCharacter c={c} />)}
-        </div>
-        {modern.some(isFriend) && (
-          <div class="friends" data-filter-group>
-            <h2 class="section-title friends-title">Friends</h2>
-            <div class="chars">
-              {modern.filter(isFriend).map((c: any) => <ModernCharacter c={c} />)}
-            </div>
-          </div>
-        )}
-        <p class="panel empty muted" data-filter-empty hidden>No characters here with these filters.</p>
-      </>
-    ) : (
+  <section data-section={CURRENT_EXPANSION} hidden={firstTab !== CURRENT_EXPANSION}>
+    {modern ? <Roster chars={modern} /> : (
       <p class="panel empty muted">{CURRENT_EXPANSION} profiles appear here after the next deploy fetches them from Battle.net.</p>
     )}
   </section>
 
   {AETHERNAL_ENABLED && (
-    <section data-filter-group data-section="Aethernal" hidden>
-      <div id="aethernal" class="chars" data-api={aethernalApi}>
+    <section data-section="Aethernal" hidden>
+      <div id="aethernal" data-api={aethernalApi}>
         <p class="panel empty muted">Contacting the realm…</p>
       </div>
-      <p class="panel empty muted" data-filter-empty hidden>No characters here with these filters.</p>
     </section>
   )}
 
@@ -98,8 +56,33 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
 </Base>
 
 <script>
-  import { CLASS_COLORS, PRIORITY_OWNERS, sortRoster, classIconUrl, raceIconUrl, raceLabel, sortEquipment, lastSeenLabel } from '../lib/wow';
+  import { CLASS_COLORS, groupByOwner, classIconUrl, raceIconUrl, raceLabel, sortEquipment, lastSeenLabel } from '../lib/wow';
   import { fitNames, holdButtons } from '../lib/cards';
+
+  // Game tabs. The tab is kept in the URL hash (the first tab is left out), and a person's name in
+  // the hash opens their box and scrolls to it: /wow#midnight, /wow#will, /wow#midnight+will.
+  const tabs = [...document.querySelectorAll<HTMLElement>('[data-tab]')];
+  const showTab = (name: string) => {
+    for (const t of tabs) t.setAttribute('aria-selected', String(t.dataset.tab === name));
+    document.querySelectorAll<HTMLElement>('[data-section]').forEach((s) => { s.hidden = s.dataset.section !== name; });
+  };
+  const fromHash = () => {
+    const parts = decodeURIComponent(location.hash.slice(1)).toLowerCase().split(/[+&,/]/).filter(Boolean);
+    const tab = tabs.find((t) => parts.includes(t.dataset.tab!.toLowerCase())) ?? tabs[0];
+    showTab(tab.dataset.tab!);
+    const section = document.querySelector(`[data-section="${tab.dataset.tab}"]`)!;
+    const people = [...section.querySelectorAll<HTMLDetailsElement>('.person')]
+      .filter((p) => parts.includes(p.dataset.owner!.toLowerCase()));
+    people.forEach((p) => { p.open = true; });
+    people[0]?.scrollIntoView({ block: 'start' });
+  };
+  for (const t of tabs) t.addEventListener('click', () => {
+    if (t.getAttribute('aria-selected') === 'true') return;
+    showTab(t.dataset.tab!);
+    history.pushState(null, '', t === tabs[0] ? location.pathname + location.search : `#${t.dataset.tab!.toLowerCase()}`);
+  });
+  window.addEventListener('popstate', fromHash);
+  fromHash();
 
   // Aethernal: fetched live from the account panel's public API.
   const root = document.getElementById('aethernal');
@@ -140,7 +123,7 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
     const seen = c.online ? 'Online now'
       : c.lastSeen ? lastSeenLabel(c.lastSeen) : '';
     return `
-      <article class="char banner panel" style="--class: ${color}" data-filter-item data-owner="${esc(owner || '')}" data-name="${esc(c.name)}">
+      <article class="char banner panel" style="--class: ${color}" data-name="${esc(c.name)}">
         <div class="glow"></div><div class="shade"></div>
         <div class="top">
           <div class="pills">${owner ? `<span class="owner" data-owner="${esc(owner)}">${esc(owner)}</span>` : ''}${c.hardcore ? '<span class="hardcore" title="Hardcore">HC</span>' : ''}</div>
@@ -174,6 +157,25 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
       </article>`;
   }
 
+  // Same markup as Roster.astro: one box per person, Pat & Mimi's open, then friends' under a heading.
+  // `open(group, isCore)` says whether a box starts open, so open and closed boxes survive refreshes.
+  function roster(chars, open) {
+    const { core, friends } = groupByOwner(chars);
+    const box = (g) => `
+      <details class="person" data-owner="${esc(g.owner)}"${open(g, core.includes(g)) ? ' open' : ''}>
+        <summary>
+          <span class="chev" aria-hidden="true"></span>
+          <span class="who">${esc(g.owner)}</span>
+          <span class="n">${g.chars.length}</span>
+          <span class="icons">${g.chars.map((c) => `<img src="${classIcon(c)}" alt="${esc(c.className)}" title="${esc(`${c.name} · Level ${c.level} ${c.className}`)}" width="22" height="22" loading="lazy">`).join('')}</span>
+        </summary>
+        <div class="chars">${g.chars.map(card).join('')}</div>
+      </details>`;
+    return core.map(box).join('')
+      + (friends.length ? '<h2 class="section-title friends-title">Friends</h2>' : '')
+      + friends.map(box).join('');
+  }
+
   // The realm's status shows as a dot on the Aethernal tab (hover it for the player count).
   const setDot = (online, text) => {
     realmDot.hidden = false;
@@ -187,19 +189,13 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
       if (!res.ok) throw new Error(res.status);
       const data = await res.json();
       setDot(data.realm.online, data.realm.online ? `Online · ${data.realm.playersOnline} playing` : 'Offline');
-      window.addFilterOwners?.(data.characters.map((c) => c.owner));
-      // Same order as the Battle.net cards, with the owners in filter-button order.
-      const owners = [...document.querySelectorAll('.owner-filter [data-owner]')].map((b) => b.dataset.owner);
-      const chars = sortRoster(data.characters, owners);
-      // Friends' characters (anyone but Pat & Mimi) go in their own block, like on the Forever tab.
-      const isFriend = (c) => Boolean(c.owner) && !PRIORITY_OWNERS.includes(c.owner);
-      const friends = chars.filter(isFriend);
-      // The cards are rebuilt on every refresh; reopen whichever drawers were open.
+      document.getElementById('aethernal-count').textContent = data.characters.length || '';
+      // The cards are rebuilt on every refresh; keep whichever boxes and drawers were open or closed.
+      const boxes = new Map([...root.querySelectorAll('.person')].map((d) => [d.dataset.owner, d.open]));
       const wasOpen = [...root.querySelectorAll('[data-open][aria-expanded="true"]')]
         .map((b) => [b.closest('.char').dataset.name, b.dataset.open]);
-      root.innerHTML = chars.length
-        ? chars.filter((c) => !isFriend(c)).map(card).join('')
-          + (friends.length ? `<div class="friends" data-filter-group><h2 class="section-title friends-title">Friends</h2><div class="chars">${friends.map(card).join('')}</div></div>` : '')
+      root.innerHTML = data.characters.length
+        ? roster(data.characters, (g, isCore) => boxes.get(g.owner) ?? isCore)
         : '<p class="panel empty muted">No characters to show yet.</p>';
       for (const [name, key] of wasOpen) {
         const card = [...root.querySelectorAll('.char')].find((el) => el.dataset.name === name);
@@ -209,7 +205,6 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
         card.querySelector(`[data-drawer="${key}"]`).hidden = false;
       }
       holdButtons();
-      window.applyOwnerFilter?.();
       fitNames();
       window.$WowheadPower?.refreshLinks();
     } catch {
@@ -237,17 +232,9 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
 </script>
 
 <style>
-  /* Global too, for the Friends grid injected into the Aethernal tab. */
-  .chars, #aethernal :global(.chars) { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
-  /* Also injected by script, hence global. */
-  :global(.empty) { padding: 18px 20px; margin: 0; grid-column: 1 / -1; }
-  /* One toolbar: game tabs on the left, the people filter on the right. */
-  .toolbar {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
-    border-bottom: 1px solid var(--border); margin: 0 0 20px;
-  }
-  .toolbar :global(.owner-filter) { margin: 0 0 8px; }
-  .tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+  /* Global where the Aethernal tab's markup (injected by script) needs it too. */
+  :global(.empty) { padding: 18px 20px; margin: 0; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--border); margin: 0 0 20px; }
   .tab {
     font: inherit; font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; letter-spacing: 0.03em;
     color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
@@ -256,15 +243,44 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
   .tab:hover { color: var(--text); }
   .tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
   .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-  .tab .n {
+  .n, :global(.person .n) {
     font-family: var(--font-body); font-size: 0.72rem; font-weight: 600; letter-spacing: 0;
     color: var(--muted); background: var(--panel-alt); border-radius: 999px; padding: 0 8px;
   }
-  .tab .n:empty { display: none; }
+  .n:empty { display: none; }
   .realm-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff6b6f; }
   .realm-dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
-  /* Friends' characters, under Pat & Mimi's, shown with the Friends checkbox. Also injected by script. */
-  :global(.friends) { grid-column: 1 / -1; }
-  :global(.friends-title) { font-size: 1rem; color: var(--muted); margin: 28px 0 16px; }
 
+  /* One box per person, edged in their colour, holding their cards. The box reaches 8px past the
+     page column on each side so the grid inside keeps the column's full width (3 cards per row).
+     Not on phones, which keep their side margins. */
+  :global(.person) {
+    margin: 0 -8px 12px; border: 1px solid var(--border); border-left: 3px solid var(--owner, var(--border-hi));
+    border-radius: 10px; background: var(--panel);
+  }
+  :global(.person[open]) { padding-bottom: 10px; }
+  @media (max-width: 700px) { :global(.person) { margin-inline: 0; } }
+  :global(.person summary) {
+    list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px;
+    padding: 12px 14px 12px 12px; white-space: nowrap;
+  }
+  :global(.person summary::-webkit-details-marker) { display: none; }
+  :global(.person summary:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 10px; }
+  :global(.person .chev) {
+    width: 8px; height: 8px; flex: none; transform: rotate(-45deg); transition: transform 0.15s;
+    border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted);
+  }
+  :global(.person[open] .chev) { transform: rotate(45deg); }
+  :global(.person .who) { font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; color: var(--owner, var(--text)); }
+  :global(.person summary:hover .who) { filter: brightness(1.15); }
+  /* A class icon per character, on the right. */
+  :global(.person .icons) { display: flex; gap: 4px; margin-left: auto; overflow: hidden; min-width: 0; }
+  :global(.person .icons img) { border-radius: 3px; flex: none; }
+  :global(.person .chars) {
+    display: grid; gap: 16px; padding: 0 8px 0 4px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  }
+  /* The box already says whose characters these are, so the cards drop their owner tag. */
+  :global(.person .banner .owner) { display: none; }
+  :global(.friends-title) { font-size: 1rem; color: var(--muted); margin: 28px 0 12px; }
 </style>
