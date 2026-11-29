@@ -43,11 +43,17 @@ export const blizzardCharacters: BlizzardCharacter[] = [
   { name: 'Zaphyel Highwind', region: 'us', namespace: 'profile-forever-us', owner: 'Mathew', game: 'forever', ruleset: 'PVP' },
   { name: 'Uchai Ecksdee', region: 'us', namespace: 'profile-forever-us', owner: 'Sam', game: 'forever', ruleset: 'PVE' },
   { name: 'Selven Iam', region: 'us', namespace: 'profile-forever-us', owner: 'Will', game: 'forever', ruleset: 'PVP' },
+  { name: 'Selven Summon', region: 'us', namespace: 'profile-forever-us', owner: 'Will', game: 'forever', ruleset: 'PVP' },
   { name: 'Selven Ski', region: 'us', namespace: 'profile-forever-us', owner: 'Will', game: 'forever', ruleset: 'PVP' },
   { name: 'Xtremsniper Ninenineight', region: 'us', namespace: 'profile-forever-us', owner: 'Will', game: 'forever', ruleset: 'PVP' },
   { name: 'Selven Windfury', region: 'us', namespace: 'profile-forever-us', owner: 'Will', game: 'forever', ruleset: 'PVP' },
   { name: 'Diane Gauthier', region: 'us', namespace: 'profile-forever-us', owner: 'Will', game: 'forever', ruleset: 'PVP' },
 ];
+
+// Forever has both HD (modern) and SD (original) character models. Cards show the HD render and
+// portrait unless the owner plays with SD models and is listed here. Games without SD renders
+// (Midnight) always show HD. Read by scripts/fetch-modern.mjs during each deploy.
+export const SD_OWNERS = ['Will'];
 
 // The Aethernal server is shut down for now. While this is false the site hides everything that
 // points at it: the menu's Account Panel and Armory tiles, the realm box on the homepage and the

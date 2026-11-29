@@ -29,8 +29,10 @@ async function loadCharacterList() {
     for (const [, key, value] of m[1].matchAll(/(\w+):\s*'([^']*)'/g)) obj[key] = value;
     return obj;
   });
+  // Owners who play with SD models (SD_OWNERS) get the SD render and portrait.
+  const sdOwners = [...(src.match(/SD_OWNERS[^=]*=\s*\[([^\]]*)\]/)?.[1] ?? '').matchAll(/'([^']*)'/g)].map((m) => m[1]);
   return entries
-    .map((c) => ({ game: 'modern', ...c }))
+    .map((c) => ({ game: 'modern', ...c, sd: sdOwners.includes(c.owner) }))
     .filter((c) => c.name && (c.realm || c.game === 'forever'));
 }
 
@@ -273,7 +275,9 @@ async function fetchCharacter(api, c) {
   const seasonId = currentSeason?.id ?? keystone?.seasons?.map((s) => s.id).sort((a, b) => b - a)[0];
   const season = seasonId ? await settle(api(`${base}/mythic-keystone-profile/season/${seasonId}`)) : null;
   const asset = (key) => media?.assets?.find((a) => a.key === key)?.value ?? null;
-  const render = asset('main-raw') ?? asset('main');
+  // SD models only exist on Forever; anywhere else (or if it's missing) the HD one is used.
+  const render = (c.sd && asset('main-sd-raw')) || asset('main-raw') || asset('main');
+  const avatar = (c.sd && asset('avatar-sd')) || asset('avatar');
   const figure = await settle(measureRender(render));
 
   return {
@@ -292,7 +296,7 @@ async function fetchCharacter(api, c) {
     guildUrl: guildUrl(c, profile.guild),
     itemLevel: profile.equipped_item_level ?? profile.average_item_level ?? null,
     lastLogin: profile.last_login_timestamp ?? null,
-    avatar: asset('avatar'),
+    avatar,
     render,
     figure, // where the character stands in the render, for the card (see render-figure.mjs)
     maxLevel: tier?.maxLevel ?? null,
