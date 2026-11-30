@@ -25,23 +25,42 @@ export interface BlizzardCharacter {
 }
 
 export const blizzardCharacters: BlizzardCharacter[] = [
+  // WoW Forever: first + last names, no realms. The API looks characters up by region and a
+  // hyphenated slug of the full name: /profile/wow/character/monsieur-fish?namespace=profile-forever-us
+
+  ///// Pat
+  // Modern
   { name: 'chakraa', realm: 'stormrage', region: 'us', namespace: 'profile-us', owner: 'Pat' },
   { name: 'clo', realm: 'stormrage', region: 'us', namespace: 'profile-us', owner: 'Pat' },
   { name: 'connard', realm: 'stormrage', region: 'us', namespace: 'profile-us', owner: 'Pat' },
-  { name: 'Chiips', realm: 'frostwolf', region: 'us', namespace: 'profile-us', owner: 'Mimi' },
-  { name: 'sovya', realm: 'wyrmrest-accord', region: 'us', namespace: 'profile-us', owner: 'Mathew' },
-  { name: 'Uchai', realm: 'area-52', region: 'us', namespace: 'profile-us', owner: 'Sam' },
-  // WoW Forever: first + last names, no realms. The API looks characters up by region and a
-  // hyphenated slug of the full name: /profile/wow/character/monsieur-fish?namespace=profile-forever-us
+  // Forever - HD
   { name: 'Chakraa Arcana', region: 'us', namespace: 'profile-forever-us', owner: 'Pat', game: 'forever', ruleset: 'PVE' },
   { name: 'Monsieur Fish', region: 'us', namespace: 'profile-forever-us', owner: 'Pat', game: 'forever', ruleset: 'PVE' },
   { name: 'Melodie Arcana', region: 'us', namespace: 'profile-forever-us', owner: 'Pat', game: 'forever', ruleset: 'PVE' },
   { name: 'Monsieur Gouda', region: 'us', namespace: 'profile-forever-us', owner: 'Pat', game: 'forever', ruleset: 'PVE' },
+  ///// Mimi
+  // Modern
+  { name: 'Chiips', realm: 'frostwolf', region: 'us', namespace: 'profile-us', owner: 'Mimi' },
+  // Forever - HD
   { name: 'Madame Chips', region: 'us', namespace: 'profile-forever-us', owner: 'Mimi', game: 'forever', ruleset: 'PVE' },
   { name: 'Madame Feta', region: 'us', namespace: 'profile-forever-us', owner: 'Mimi', game: 'forever', ruleset: 'PVE' },
+  ///// Blinky
+  // Forever - HD
   { name: 'Lil Criss', region: 'us', namespace: 'profile-forever-us', owner: 'Blinky', game: 'forever', ruleset: 'PVP' },
+  { name: 'Blinky Thedumb', region: 'us', namespace: 'profile-forever-us', owner: 'Blinky', game: 'forever', ruleset: 'PVP' },
+  { name: 'Blinky Thewise', region: 'us', namespace: 'profile-forever-us', owner: 'Blinky', game: 'forever', ruleset: 'PVP' },
+  ///// Mathew
+  // Modern
+  { name: 'sovya', realm: 'wyrmrest-accord', region: 'us', namespace: 'profile-us', owner: 'Mathew' },
+  // Forever - HD
   { name: 'Zaphyel Highwind', region: 'us', namespace: 'profile-forever-us', owner: 'Mathew', game: 'forever', ruleset: 'PVP' },
+  ///// Sam
+  // Modern
+  { name: 'Uchai', realm: 'area-52', region: 'us', namespace: 'profile-us', owner: 'Sam' },
+  // Forever - HD
   { name: 'Uchai Ecksdee', region: 'us', namespace: 'profile-forever-us', owner: 'Sam', game: 'forever', ruleset: 'PVE' },
+  ///// Will
+  // Forever - SD
   { name: 'Selven Iam', region: 'us', namespace: 'profile-forever-us', owner: 'Will', game: 'forever', ruleset: 'PVP' },
   { name: 'Selven Summon', region: 'us', namespace: 'profile-forever-us', owner: 'Will', game: 'forever', ruleset: 'PVP' },
   { name: 'Selven Ski', region: 'us', namespace: 'profile-forever-us', owner: 'Will', game: 'forever', ruleset: 'PVP' },
