@@ -41,10 +41,20 @@ export const blizzardCharacters: BlizzardCharacter[] = [
   ///// Mimi
   // Modern
   { name: 'Chiips', realm: 'frostwolf', region: 'us', namespace: 'profile-us', owner: 'Mimi' },
+  { name: 'Kotake', realm: 'frostwolf', region: 'us', namespace: 'profile-us', owner: 'Mimi' },
+  { name: 'Prout', realm: 'frostwolf', region: 'us', namespace: 'profile-us', owner: 'Mimi' },
+  { name: 'Urbossa', realm: 'frostwolf', region: 'us', namespace: 'profile-us', owner: 'Mimi' },
+  { name: 'Talanah', realm: 'frostwolf', region: 'us', namespace: 'profile-us', owner: 'Mimi' },
+  { name: 'Checks', realm: 'frostwolf', region: 'us', namespace: 'profile-us', owner: 'Mimi' },
+  { name: 'Shakala', realm: 'frostwolf', region: 'us', namespace: 'profile-us', owner: 'Mimi' },
+  { name: 'Smarties', realm: 'frostwolf', region: 'us', namespace: 'profile-us', owner: 'Mimi' },
+  { name: 'Daruk', realm: 'frostwolf', region: 'us', namespace: 'profile-us', owner: 'Mimi' },
   // Forever - HD
   { name: 'Madame Chips', region: 'us', namespace: 'profile-forever-us', owner: 'Mimi', game: 'forever', ruleset: 'PVE' },
   { name: 'Madame Feta', region: 'us', namespace: 'profile-forever-us', owner: 'Mimi', game: 'forever', ruleset: 'PVE' },
   ///// Blinky
+  // Modern
+  { name: 'Biinkky', realm: 'zuljin', region: 'us', namespace: 'profile-us', owner: 'Blinky' },
   // Forever - HD
   { name: 'Lil Criss', region: 'us', namespace: 'profile-forever-us', owner: 'Blinky', game: 'forever', ruleset: 'PVP' },
   { name: 'Blinky Thedumb', region: 'us', namespace: 'profile-forever-us', owner: 'Blinky', game: 'forever', ruleset: 'PVP' },
