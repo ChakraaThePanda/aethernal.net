@@ -308,6 +308,10 @@ async function fetchCharacter(api, c) {
       id: item.item.id,
       quality: item.quality.type,
       itemLevel: item.level?.value ?? null,
+      // What Wowhead needs to show the item as worn (upgrades, Timewalking scaling, enchant, gems).
+      bonus: item.bonus_list ?? [],
+      enchant: item.enchantments?.find((e) => e.enchantment_slot?.type === 'PERMANENT')?.enchantment_id ?? null,
+      gems: (item.sockets ?? []).map((s) => s.item?.id).filter(Boolean),
     })),
     professions: buildProfessions(professions),
     profileUrl: armoryUrl(c),

@@ -13,6 +13,18 @@ const hardcore = rulesetLabel(c.ruleset) === 'Hardcore';
 // Item links point at the matching Wowhead database, so the link and its tooltip show the item as it
 // is in that game (Forever items live under /forever/, Modern under the root).
 const wowheadItem = c.game === 'forever' ? 'https://www.wowhead.com/forever/item=' : 'https://www.wowhead.com/item=';
+// Wowhead shows an item at its base level unless told otherwise, so pass what the character actually
+// wears: bonus IDs, the item level (Timewalking and level-scaled gear), the character's level,
+// enchant and gems. Goes on both the tooltip and the link, so the opened page matches too.
+const wowheadParams = (i: any) => {
+  const p = new URLSearchParams();
+  if (i.bonus?.length) p.set('bonus', i.bonus.join(':'));
+  if (i.itemLevel > 1) p.set('ilvl', String(i.itemLevel));
+  if (c.level) p.set('lvl', String(c.level));
+  if (i.enchant) p.set('ench', String(i.enchant));
+  if (i.gems?.length) p.set('gems', i.gems.join(':'));
+  return p.toString().replaceAll('%3A', ':');
+};
 const lastSeen = c.lastLogin ? lastSeenLabel(c.lastLogin) : null;
 
 // Where the character stands in its render (measured during the deploy, see scripts/render-figure.mjs).
@@ -106,13 +118,16 @@ const sections = [
       {c.equipment?.length > 0 && (
         <div class="drawer" data-drawer="gear" hidden>
           <ul class="gear">
-            {sortEquipment(c.equipment).map((i: any) => (
-              <li>
-                <span class="slot">{i.slot}</span>
-                <a href={`${wowheadItem}${i.id}`} target="_blank" rel="noopener" style={`color: ${qualityVar(i.quality)}`}>{i.name}</a>
-                <span class="ilvl">{i.itemLevel}</span>
-              </li>
-            ))}
+            {sortEquipment(c.equipment).map((i: any) => {
+              const wh = wowheadParams(i);
+              return (
+                <li>
+                  <span class="slot">{i.slot}</span>
+                  <a href={`${wowheadItem}${i.id}${wh ? `?${wh}` : ''}`} data-wowhead={wh || undefined} target="_blank" rel="noopener" style={`color: ${qualityVar(i.quality)}`}>{i.name}</a>
+                  <span class="ilvl">{i.itemLevel}</span>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}
