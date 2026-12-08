@@ -59,6 +59,7 @@ export const blizzardCharacters: BlizzardCharacter[] = [
   { name: 'Lil Criss', region: 'us', namespace: 'profile-forever-us', owner: 'Blinky', game: 'forever', ruleset: 'PVP' },
   { name: 'Blinky Thedumb', region: 'us', namespace: 'profile-forever-us', owner: 'Blinky', game: 'forever', ruleset: 'PVP' },
   { name: 'Blinky Thewise', region: 'us', namespace: 'profile-forever-us', owner: 'Blinky', game: 'forever', ruleset: 'PVP' },
+  { name: 'Blinky Longshot', region: 'us', namespace: 'profile-forever-us', owner: 'Blinky', game: 'forever', ruleset: 'PVP' },
   ///// Mathew
   // Modern
   { name: 'sovya', realm: 'wyrmrest-accord', region: 'us', namespace: 'profile-us', owner: 'Mathew' },
