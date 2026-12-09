@@ -1,0 +1,8 @@
+## Interface: 120107, 16001
+## Title: Aethernal Played
+## Notes: Remembers each character's /played time for aethernal.net.
+## Author: Chakraa
+## Version: 1.0
+## SavedVariables: AethernalPlayedDB
+
+AethernalPlayed.lua

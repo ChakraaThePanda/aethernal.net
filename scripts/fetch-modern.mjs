@@ -59,6 +59,20 @@ function makeApi(token, region, namespace) {
   };
 }
 
+// /played times uploaded by the AethernalPlayed addon through the PLAYED_DATA repository variable
+// (see scripts/played/sync.mjs). The game only tells a character its own playtime, so the API has none.
+const playedList = (() => {
+  try { return JSON.parse(process.env.PLAYED_DATA || '[]'); }
+  catch { console.warn('PLAYED_DATA is not valid JSON, ignoring it.'); return []; }
+})();
+
+// Matched by character id: the end of the in-game GUID, in hex, is the profile's id.
+function findPlayed(c, profile) {
+  const p = playedList.find((p) => p.game === (c.game || 'modern')
+    && parseInt(String(p.guid).split('-').pop(), 16) === profile.id);
+  return p ? { seconds: p.played, updated: p.updated * 1000 } : null;
+}
+
 const rgb = (c) => (c ? `rgb(${c.r}, ${c.g}, ${c.b})` : null);
 
 const DIFFICULTIES = ['LFR', 'NORMAL', 'HEROIC', 'MYTHIC'];
@@ -296,6 +310,7 @@ async function fetchCharacter(api, c) {
     guildUrl: guildUrl(c, profile.guild),
     itemLevel: profile.equipped_item_level ?? profile.average_item_level ?? null,
     lastLogin: profile.last_login_timestamp ?? null,
+    played: findPlayed(c, profile),
     avatar,
     render,
     figure, // where the character stands in the render, for the card (see render-figure.mjs)

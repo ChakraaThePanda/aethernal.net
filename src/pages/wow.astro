@@ -56,7 +56,7 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
 </Base>
 
 <script>
-  import { CLASS_COLORS, groupByOwner, classIconUrl, raceIconUrl, raceLabel, sortEquipment, lastSeenLabel } from '../lib/wow';
+  import { CLASS_COLORS, groupByOwner, classIconUrl, raceIconUrl, raceLabel, sortEquipment, lastSeenLabel, playedLabel } from '../lib/wow';
   import { fitNames, holdButtons } from '../lib/cards';
 
   // Game tabs. The tab is kept in the URL hash (the first tab is left out), and a person's name in
@@ -97,14 +97,6 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
   const ARMORY = 'https://wow.aethernal.net/armory';
   const armoryLink = (path, name, text) =>
     `<a href="${ARMORY}/${path}/${encodeURIComponent(name)}" data-same-tab>${text}</a>`;
-  const hoursMinutes = (sec) => `${Math.floor(sec / 3600)}h ${Math.floor(sec / 60) % 60}m`;
-  // Over a day, show days and hours; hovering gives the total in hours and minutes.
-  const played = (sec) => {
-    const h = Math.floor(sec / 3600);
-    return h >= 24
-      ? `<span title="${hoursMinutes(sec)}">${Math.floor(h / 24)}d ${h % 24}h</span>`
-      : hoursMinutes(sec);
-  };
 
   // Same layout as the Forever/Modern cards (ModernCharacter.astro), minus the render, which the
   // server doesn't have: those cards just get the class-coloured glow.
@@ -139,14 +131,11 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
             <div class="line cls">${c.spec ? `${esc(c.spec)} ` : ''}${esc(c.className)}</div>
             ${c.guild ? `<div class="line home">${armoryLink('guild', c.guild, `&lt;${esc(c.guild)}&gt;`)}</div>` : ''}
             ${seen ? `<div class="line seen">${seen}</div>` : ''}
+            ${c.playedSeconds ? `<div class="line seen">Played ${playedLabel(c.playedSeconds)}</div>` : ''}
           </div>
         </header>
         <div class="rest">
-          <div class="chips">
-            ${c.itemLevel ? `<span class="chip">Item level <b>${c.itemLevel}</b></span>` : ''}
-            <span class="chip">Played <b>${played(c.playedSeconds || 0)}</b></span>
-            ${c.honorableKills ? `<span class="chip">Honor kills <b>${c.honorableKills}</b></span>` : ''}
-          </div>
+          ${c.itemLevel ? `<div class="chips"><span class="chip">Item level <b>${c.itemLevel}</b></span></div>` : ''}
           ${gear || professions ? `<div class="sections">
             ${gear ? '<button type="button" data-open="gear" aria-expanded="false">Gear</button>' : ''}
             ${professions ? '<button type="button" data-open="profs" aria-expanded="false">Professions</button>' : ''}

@@ -32,9 +32,27 @@ const fitAll = () => {
   const shared = `${Math.min(...visible.map((el) => fitsAt(el, SHARED_MIN)))}px`;
   names.forEach((el) => { el.style.fontSize = shared; });
   visible.forEach((el) => fitsAt(el, 13));
+  alignHeaders();
   clearFaces();
   holdButtons();
 };
+
+// Cards have different info lines (guild, last seen, played), so their name blocks differ in height.
+// Each one is stretched to the tallest in its row of cards, so the chips under them line up.
+function alignHeaders() {
+  const headers = [...document.querySelectorAll<HTMLElement>('.char > header')];
+  headers.forEach((h) => { h.style.minHeight = ''; });
+  const rows = new Map<number, HTMLElement[]>();
+  for (const h of headers) {
+    if (!h.offsetParent) continue; // hidden tab or closed box
+    const top = Math.round(h.parentElement!.getBoundingClientRect().top);
+    rows.set(top, [...(rows.get(top) ?? []), h]);
+  }
+  for (const row of rows.values()) {
+    const tallest = Math.max(...row.map((h) => h.getBoundingClientRect().height));
+    row.forEach((h) => { h.style.minHeight = `${tallest}px`; });
+  }
+}
 
 // Section buttons sit at the bottom of each card so they line up across a row. Opening a drawer makes its
 // row taller, which would slide the other cards' buttons down with it. So while a drawer is open in a

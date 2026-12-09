@@ -8,7 +8,10 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "fetch:modern": "node --env-file-if-exists=.env scripts/fetch-modern.mjs"
+    "fetch:modern": "node --env-file-if-exists=.env scripts/fetch-modern.mjs",
+    "played:install": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/played/install.ps1",
+    "played:uninstall": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/played/uninstall.ps1",
+    "played:sync": "node scripts/played/sync.mjs"
   },
   "dependencies": {
     "astro": "^7.3.6"
