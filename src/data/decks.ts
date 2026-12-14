@@ -17,7 +17,7 @@ export const players: Player[] = [
     decks: [
       { name: 'All Will Serve in Death', id: 28723681 },
       { name: 'Cookies & Cream', id: 25896354 },
-      { name: 'Peskipiksi Pesternomi', id: 20622633 },
+      { name: 'Mischief Managed', id: 16424723 },
       { name: 'Remember That We Once Lived', id: 16913370 },
     ],
     precons: [{ name: 'Counter Blitz', id: 25636262 }],
