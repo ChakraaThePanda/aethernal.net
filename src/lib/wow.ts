@@ -104,3 +104,16 @@ export function playedLabel(seconds: number): string {
   const d = Math.floor(seconds / 86400), h = Math.floor(seconds / 3600) % 24, m = Math.floor(seconds / 60) % 60;
   return d ? `${d}d ${h}h` : `${h}h ${m}m`;
 }
+
+// Money as the game shows it, from copper: gold, silver and copper with their coin icons, starting
+// at the largest coin the character has (so 5s 20c has no gold).
+const COIN = 'https://wow.zamimg.com/images/icons/money-';
+export function moneyParts(copper: number) {
+  const parts = [
+    { amount: Math.floor(copper / 10000), coin: 'gold' },
+    { amount: Math.floor(copper / 100) % 100, coin: 'silver' },
+    { amount: copper % 100, coin: 'copper' },
+  ];
+  const first = parts.findIndex((p) => p.amount > 0);
+  return parts.slice(first < 0 ? 2 : first).map((p) => ({ ...p, text: p.amount.toLocaleString('en-US'), icon: `${COIN}${p.coin}.gif` }));
+}

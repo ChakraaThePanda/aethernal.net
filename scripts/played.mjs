@@ -1,4 +1,5 @@
-// /played times sent from players' PCs by the Aethernal Played installer (played-installer/).
+// /played times, and money for players who share it, sent from players' PCs by the Aethernal
+// Played installer (played-installer/).
 //
 // Each PC posts its times to a public ntfy.sh topic, signed with that PC's own key. The topic keeps
 // messages for about 12 hours, so every deploy starts from the times the live site already shows
@@ -46,10 +47,12 @@ function readUpload(message, owners, now = Date.now() / 1000) {
     const jwk = { kty: 'EC', crv: 'P-256', x: point.subarray(0, 32).toString('base64url'), y: point.subarray(32).toString('base64url') };
     const publicKey = createPublicKey({ key: jwk, format: 'jwk' });
     if (!verify('sha256', Buffer.from(data), { key: publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(sig, 'base64'))) return null;
+    // Time played and money are null when the player doesn't share them (older uploads have no money).
+    const shared = (n) => n == null || (Number.isInteger(n) && n >= 0);
     return JSON.parse(data).chars
-      .filter(([game, guid, played, updated]) => GAMES.includes(game) && /^Player-\d+-[0-9A-F]+$/.test(guid)
-        && Number.isInteger(played) && played >= 0 && Number.isInteger(updated) && updated <= now + 86400)
-      .map(([game, guid, played, updated]) => ({ game, guid, played, updated, key }));
+      .filter(([game, guid, played, updated, money]) => GAMES.includes(game) && /^Player-\d+-[0-9A-F]+$/.test(guid)
+        && shared(played) && shared(money) && Number.isInteger(updated) && updated <= now + 86400)
+      .map(([game, guid, played, updated, money]) => ({ game, guid, played: played ?? null, money: money ?? null, updated, key }));
   } catch {
     return null;
   }

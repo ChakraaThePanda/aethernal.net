@@ -196,6 +196,8 @@ a.card:hover, a.card:focus-visible {
 .banner .line.home a { color: inherit; text-decoration: none; }
 .banner .line.home a:hover { text-decoration: underline; }
 .banner .line.seen { font-size: 0.76rem; color: var(--muted); }
+.banner .line.money { display: flex; gap: 0.5em; }
+.banner .line.money img { display: inline-block; width: 1em; height: 1em; margin-left: 0.2em; vertical-align: -0.12em; }
 .banner .rest { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
 .banner .chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .banner .chip {

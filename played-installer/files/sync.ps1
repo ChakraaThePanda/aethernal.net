@@ -1,6 +1,7 @@
-# Sends this PC's /played times to aethernal.net. A hidden scheduled task (set up by install.ps1)
-# runs it every 5 minutes. It sends when a time changed, and every 6 hours anyway: the relay only
-# keeps messages for 12 hours, and an upload sent before the key was listed on the site didn't count.
+# Sends this PC's /played times (and money, for players who share it) to aethernal.net. A hidden
+# scheduled task (set up by install.ps1) runs it every 5 minutes. It sends when anything changed,
+# and every 6 hours anyway: the relay only keeps messages for 12 hours, and an upload sent before
+# the key was listed on the site didn't count.
 #
 # Each upload is signed with this PC's own key, which Windows keeps in its key store and never lets
 # out. The site only accepts uploads signed by a key listed next to the owner's name, and only for
@@ -43,7 +44,13 @@ function Write-Log($message) {
     Set-Content $LogFile -Encoding UTF8
 }
 
-# Newest time per character, across every account folder of every game folder.
+# One whole-number field of a saved character, or null when it isn't there.
+function Get-Field($match, $name) {
+  $f = [regex]::Match($match.Groups[2].Value, '\["' + $name + '"\]\s*=\s*(\d+)')
+  if ($f.Success) { $f.Groups[1].Value } else { 'null' }
+}
+
+# Newest details per character, across every account folder of every game folder.
 function Get-PlayedTimes($wow) {
   $best = @{}
   foreach ($folder in $Flavors.Keys) {
@@ -54,19 +61,19 @@ function Get-PlayedTimes($wow) {
       if (-not (Test-Path $file)) { continue }
       # The game writes each character as  ["Player-..."] = { ["field"] = value, ... },
       foreach ($m in [regex]::Matches((Get-Content $file -Raw), '\["(Player-[\w-]+)"\]\s*=\s*\{([^{}]*)\}')) {
-        $played = [regex]::Match($m.Groups[2].Value, '\["played"\]\s*=\s*(\d+)')
         $updated = [regex]::Match($m.Groups[2].Value, '\["updated"\]\s*=\s*(\d+)')
-        if (-not ($played.Success -and $updated.Success)) { continue }
+        if (-not $updated.Success) { continue }
         $id = "${game}:$($m.Groups[1].Value)"
         $u = [long]$updated.Groups[1].Value
         if (-not $best[$id] -or $best[$id][3] -lt $u) {
-          $best[$id] = @($game, $m.Groups[1].Value, [long]$played.Groups[1].Value, $u)
+          # Time played and money are each left out (null) when the player doesn't share them.
+          $best[$id] = @($game, $m.Groups[1].Value, (Get-Field $m 'played'), $u, (Get-Field $m 'money'))
         }
       }
     }
   }
-  # As compact JSON rows, [game, guid, played seconds, updated], in a fixed order.
-  $best.Keys | Sort-Object | ForEach-Object { '["{0}","{1}",{2},{3}]' -f $best[$_] }
+  # As compact JSON rows, [game, guid, played seconds, updated, money in copper], in a fixed order.
+  $best.Keys | Sort-Object | ForEach-Object { '["{0}","{1}",{2},{3},{4}]' -f $best[$_] }
 }
 
 New-Item -ItemType Directory -Force $Dir | Out-Null
@@ -93,7 +100,7 @@ try {
     Invoke-RestMethod -Method Post -Uri $Topic -Body ([Text.Encoding]::UTF8.GetBytes($body)) | Out-Null
   }
   Set-Content $LastFile $chars -NoNewline -Encoding ASCII
-  Write-Log "Sent played time for $($rows.Count) character(s)."
+  Write-Log "Sent details for $($rows.Count) character(s)."
 } catch {
   Write-Log "Failed: $($_.Exception.Message)"
   exit 1

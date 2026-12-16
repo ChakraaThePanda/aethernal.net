@@ -1,5 +1,5 @@
 ---
-import { classColor, qualityVar, classIconUrl, raceIconUrl, rulesetLabel, raceLabel, sortEquipment, lastSeenLabel, playedLabel, cardDate } from '../lib/wow';
+import { classColor, qualityVar, classIconUrl, raceIconUrl, rulesetLabel, raceLabel, sortEquipment, lastSeenLabel, playedLabel, moneyParts, cardDate } from '../lib/wow';
 
 interface Props {
   c: any; // one entry from src/data/generated/modern.json
@@ -26,9 +26,11 @@ const wowheadParams = (i: any) => {
   return p.toString().replaceAll('%3A', ':');
 };
 const lastSeen = c.lastLogin ? lastSeenLabel(c.lastLogin) : null;
-// /played from the AethernalPlayed addon, as of the character's last logout (scripts/played/).
-const played = c.played ? playedLabel(c.played.seconds) : null;
-const playedAsOf = c.played ? `/played as of ${cardDate(c.played.updated)}` : undefined;
+// /played and money from the AethernalPlayed addon, as of the character's last logout
+// (scripts/played.mjs). Each player picks in game which of the two to share.
+const played = c.played?.seconds != null ? playedLabel(c.played.seconds) : null;
+const money = c.played?.money != null ? moneyParts(c.played.money) : null;
+const asOf = c.played ? cardDate(c.played.updated) : '';
 
 // Where the character stands in its render (measured during the deploy, see scripts/render-figure.mjs).
 // Typical values stand in when it couldn't be measured, so the render still shows.
@@ -99,7 +101,12 @@ const sections = [
             ? <a href={c.guildUrl} target="_blank" rel="noopener" title="Open the guild in the Armory">&lt;{c.guild}&gt;</a>
             : <>&lt;{c.guild}&gt;</>}</div>}
         {lastSeen && <div class="line seen">{lastSeen}</div>}
-        {played && <div class="line seen" title={playedAsOf}>Played {played}</div>}
+        {played && <div class="line seen" title={`/played as of ${asOf}`}>Played {played}</div>}
+        {money && (
+          <div class="line seen money" title={`Money as of ${asOf}`}>
+            {money.map((p) => <span>{p.text}<img src={p.icon} alt={p.coin} width="13" height="13" /></span>)}
+          </div>
+        )}
       </div>
     </header>
 

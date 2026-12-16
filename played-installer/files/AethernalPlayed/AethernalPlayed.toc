@@ -1,8 +1,9 @@
 ## Interface: 120107, 16001
 ## Title: Aethernal Played
-## Notes: Remembers each character's /played time for aethernal.net.
+## Notes: Shares each character's /played time, and money if you choose, on aethernal.net.
 ## Author: Chakraa
-## Version: 1.0
-## SavedVariables: AethernalPlayedDB
+## Version: 1.1
+## IconTexture: Interface\AddOns\AethernalPlayed\icon
+## SavedVariables: AethernalPlayedDB, AethernalPlayedSettings
 
 AethernalPlayed.lua
