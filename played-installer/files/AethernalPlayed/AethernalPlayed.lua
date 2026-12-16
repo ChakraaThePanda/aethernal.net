@@ -8,6 +8,8 @@ local ADDON = ...
 local DEFAULTS = { played = true, money = false, minimap = true }
 local frame = CreateFrame("Frame")
 local played, at -- seconds from the game's last answer, and GetTime() when it came
+-- Money as of the last change. The game already reports 0 by logout, so it's noted while playing.
+local money
 local muted = {}
 local optionsID
 
@@ -21,7 +23,7 @@ local function save()
   if AethernalPlayedSettings.played then
     entry.played = played and math.floor(played + GetTime() - at) or (old and old.played)
   end
-  if AethernalPlayedSettings.money then entry.money = GetMoney() end
+  if AethernalPlayedSettings.money then entry.money = money or (old and old.money) end
   AethernalPlayedDB[guid] = entry
 end
 
@@ -93,6 +95,7 @@ end
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("TIME_PLAYED_MSG")
+frame:RegisterEvent("PLAYER_MONEY")
 frame:RegisterEvent("PLAYER_LOGOUT")
 frame:SetScript("OnEvent", function(_, event, ...)
   if event == "ADDON_LOADED" then
@@ -104,7 +107,10 @@ frame:SetScript("OnEvent", function(_, event, ...)
     createOptions()
     showInMinimapMenu(AethernalPlayedSettings.minimap)
     frame:UnregisterEvent("ADDON_LOADED")
+  elseif event == "PLAYER_MONEY" then
+    money = GetMoney()
   elseif event == "PLAYER_ENTERING_WORLD" then
+    money = GetMoney()
     -- Also fires on every loading screen; only ask on login or /reload.
     local isLogin, isReload = ...
     if not (isLogin or isReload) then return end

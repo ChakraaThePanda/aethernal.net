@@ -2,7 +2,7 @@
 ## Title: Aethernal Played
 ## Notes: Shares each character's /played time, and money if you choose, on aethernal.net.
 ## Author: Chakraa
-## Version: 1.1
+## Version: 1.2
 ## IconTexture: Interface\AddOns\AethernalPlayed\icon
 ## SavedVariables: AethernalPlayedDB, AethernalPlayedSettings
 
