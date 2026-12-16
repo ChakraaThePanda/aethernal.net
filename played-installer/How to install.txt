@@ -1,0 +1,9 @@
+Aethernal Played shows your /played time on your character cards at aethernal.net.
+
+1. Extract this zip, then double-click Install.cmd.
+2. It shows a key and copies it for you. Send that key to Pat.
+3. Play as usual. Your time shows on the site within about 15 minutes after you log out.
+
+To remove it, double-click Uninstall.cmd. Your times stop updating on the site.
+
+The latest version is always at https://aethernal.net/AethernalPlayed.zip

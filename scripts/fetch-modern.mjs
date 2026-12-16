@@ -9,6 +9,7 @@
 
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { measureRender } from './render-figure.mjs';
+import { loadPlayed } from './played.mjs';
 
 const ROOT = new URL('..', import.meta.url);
 const OUT_DIR = new URL('src/data/generated/', ROOT);
@@ -20,9 +21,10 @@ if (!clientId || !clientSecret) {
   process.exit(0);
 }
 
-async function loadCharacterList() {
-  const src = await readFile(new URL('src/data/characters.ts', ROOT), 'utf8');
-  const block = src.match(/blizzardCharacters[^=]*=\s*\[([\s\S]*?)\];/);
+const charactersSrc = await readFile(new URL('src/data/characters.ts', ROOT), 'utf8');
+
+function loadCharacterList() {
+  const block = charactersSrc.match(/blizzardCharacters[^=]*=\s*\[([\s\S]*?)\];/);
   if (!block) throw new Error('Could not find blizzardCharacters in characters.ts');
   const entries = [...block[1].matchAll(/\{([^}]*)\}/g)].map((m) => {
     const obj = {};
@@ -30,10 +32,21 @@ async function loadCharacterList() {
     return obj;
   });
   // Owners who play with SD models (SD_OWNERS) get the SD render and portrait.
-  const sdOwners = [...(src.match(/SD_OWNERS[^=]*=\s*\[([^\]]*)\]/)?.[1] ?? '').matchAll(/'([^']*)'/g)].map((m) => m[1]);
+  const sdOwners = [...(charactersSrc.match(/SD_OWNERS[^=]*=\s*\[([^\]]*)\]/)?.[1] ?? '').matchAll(/'([^']*)'/g)].map((m) => m[1]);
   return entries
     .map((c) => ({ game: 'modern', ...c, sd: sdOwners.includes(c.owner) }))
     .filter((c) => c.name && (c.realm || c.game === 'forever'));
+}
+
+// The keys allowed to send /played times (playedKeys in characters.ts), as { owner, key }. A list
+// that doesn't read cleanly stops the deploy: published without its keys, every saved time would
+// be dropped for good.
+function loadPlayedKeys() {
+  const block = charactersSrc.match(/playedKeys[^=]*=\s*\[([\s\S]*?)\];/)?.[1];
+  if (block === undefined) throw new Error('Could not find playedKeys in characters.ts');
+  const keys = [...block.matchAll(/\{\s*owner:\s*'([^']+)',\s*key:\s*'([^']+)'\s*\}/g)].map(([, owner, key]) => ({ owner, key }));
+  if (keys.length !== (block.match(/\{/g) ?? []).length) throw new Error("Each playedKeys line must read { owner: '...', key: '...' }");
+  return keys;
 }
 
 async function getToken(region) {
@@ -59,17 +72,14 @@ function makeApi(token, region, namespace) {
   };
 }
 
-// /played times uploaded by the AethernalPlayed addon through the PLAYED_DATA repository variable
-// (see scripts/played/sync.mjs). The game only tells a character its own playtime, so the API has none.
-const playedList = (() => {
-  try { return JSON.parse(process.env.PLAYED_DATA || '[]'); }
-  catch { console.warn('PLAYED_DATA is not valid JSON, ignoring it.'); return []; }
-})();
+// /played times sent from players' PCs (see scripts/played.mjs). The game only tells a character
+// its own playtime, so the API has none. Matched by character id (the end of the in-game GUID, in
+// hex, is the profile's id), and only from a key that belongs to the character's owner.
+const playedList = await loadPlayed(loadPlayedKeys(), new URL('public/played.json', ROOT));
 
-// Matched by character id: the end of the in-game GUID, in hex, is the profile's id.
 function findPlayed(c, profile) {
-  const p = playedList.find((p) => p.game === (c.game || 'modern')
-    && parseInt(String(p.guid).split('-').pop(), 16) === profile.id);
+  const p = playedList.find((p) => p.owner === c.owner && p.game === (c.game || 'modern')
+    && parseInt(p.guid.split('-').pop(), 16) === profile.id);
   return p ? { seconds: p.played, updated: p.updated * 1000 } : null;
 }
 
@@ -333,7 +343,7 @@ async function fetchCharacter(api, c) {
   };
 }
 
-const characters = await loadCharacterList();
+const characters = loadCharacterList();
 const tokens = {};
 const results = [];
 for (const c of characters) {

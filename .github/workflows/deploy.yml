@@ -33,8 +33,8 @@ jobs:
         env:
           BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
           BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
-          # /played times, uploaded from the PC by scripts/played/sync.mjs
-          PLAYED_DATA: ${{ vars.PLAYED_DATA }}
+      # The Aethernal Played installer, downloadable from the site at /AethernalPlayed.zip (not linked anywhere)
+      - run: cd played-installer && zip -qr ../public/AethernalPlayed.zip .
       - run: npm run build
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

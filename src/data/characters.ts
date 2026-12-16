@@ -90,6 +90,17 @@ export const blizzardCharacters: BlizzardCharacter[] = [
 // (Midnight) always show HD. Read by scripts/fetch-modern.mjs during each deploy.
 export const SD_OWNERS = ['Will'];
 
+// Who may send /played times: one line per PC, so normally one per person. The Aethernal Played
+// installer (aethernal.net/AethernalPlayed.zip) shows a PC's key; paste it here with the owner's
+// name. A key only counts for that owner's characters, and deleting its line stops (and removes)
+// its times. Keys are safe to publish.
+// Read by scripts/fetch-modern.mjs during each deploy.
+export interface PlayedKey { owner: string; key: string }
+export const playedKeys: PlayedKey[] = [
+  { owner: 'Pat', key: 'ELacAzz0QCCQu63BTt5eucpjEBBTyLC7EaZhpq9gseqA5Gta2Om/Qfdf+MgF3NRPDUgelP9hcUMp1H7RioCumA==' },
+  { owner: 'Mimi', key: 'LLBsizVnLMKngGwVWZ8ODnu+9fsxR/KvYyp0+3Tk6kPhD7LS0V4kyASJlmx+z7qcMgOoU7R4jZLn+G9wU5jvGQ==' },
+];
+
 // The Aethernal server is shut down for now. While this is false the site hides everything that
 // points at it: the menu's Account Panel and Armory tiles, the realm box on the homepage and the
 // Aethernal section on /wow (and nothing calls its API). Set it back to true when the server is up.

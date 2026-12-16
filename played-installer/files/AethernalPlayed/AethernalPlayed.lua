@@ -1,7 +1,7 @@
 -- Remembers each character's /played time so aethernal.net can show it. The game only tells the
 -- logged-in character its own playtime, so this asks quietly on entering the world and adds the
 -- session at logout.
--- The game writes AethernalPlayedDB to disk on logout or /reload; scripts/played/sync.mjs uploads it.
+-- The game writes AethernalPlayedDB to disk on logout or /reload; the installer's sync script sends it.
 
 local frame = CreateFrame("Frame")
 local played, at -- seconds from the game's last answer, and GetTime() when it came
