@@ -44,6 +44,8 @@ const loadLastGood = () =>
 
 // Archidekt card uids are Scryfall ids, and Scryfall's image CDN is keyed by them.
 const scryfallImage = (uid: string) => `https://cards.scryfall.io/normal/front/${uid[0]}/${uid[1]}/${uid}.jpg`;
+// The art crop Archidekt uses for a deck's featured image, keyed by the same id.
+const archidektArt = (uid: string) => `https://card-images.archidekt.com/art/front/${uid[0]}/${uid[1]}/${uid}.webp`;
 
 // Matches the spreadsheet's ARCHIDEKT_PRICE: TCGplayer (foil price for foils), falling back to the
 // regular price and then other vendors only when a price is missing. A card in any category left out
@@ -85,7 +87,12 @@ async function fetchDeck(id: number): Promise<DeckInfo> {
       const commanders = commanderCards.map((c: any) => ({ name: c.card.oracleCard.name, image: scryfallImage(c.card.uid) }));
       const identity = new Set<string>(commanderCards.flatMap((c: any) => c.card.oracleCard.colorIdentity ?? []));
       const colors = WUBRG.filter(([name]) => identity.has(name)).map(([, letter]) => letter);
-      return { art: deck.customFeatured || deck.featured || null, commanders, colors, price: deckPrice(deck), updatedAt: deck.updatedAt ?? null };
+      // The banner shows a commander's own printing, not a custom image picked on Archidekt. With
+      // partners, a custom image of one of them picks which; otherwise the first one listed.
+      const custom = String(deck.customFeatured ?? '');
+      const bannerCard = commanderCards.find((c: any) => custom.includes(c.card.uid)) ?? commanderCards[0];
+      const art = bannerCard ? archidektArt(bannerCard.card.uid) : deck.customFeatured || deck.featured || null;
+      return { art, commanders, colors, price: deckPrice(deck), updatedAt: deck.updatedAt ?? null };
     } catch (err) {
       reason = (err as Error).message;
       await sleep(1000 * 2 ** attempt);
