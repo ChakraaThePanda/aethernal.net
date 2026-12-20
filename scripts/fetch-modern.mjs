@@ -72,16 +72,17 @@ function makeApi(token, region, namespace) {
   };
 }
 
-// /played times and money sent from players' PCs (see scripts/played.mjs). The game only tells a
-// character its own playtime, so the API has none. Matched by character id (the end of the in-game
-// GUID, in hex, is the profile's id), and only from a key that belongs to the character's owner.
+// /played times, money and profession cooldowns sent from players' PCs (see scripts/played.mjs).
+// The game only tells a character its own playtime, so the API has none. Matched by character id
+// (the end of the in-game GUID, in hex, is the profile's id), and only from a key that belongs to
+// the character's owner.
 const playedList = await loadPlayed(loadPlayedKeys(), new URL('public/played.json', ROOT));
 
 function findPlayed(c, profile) {
   const p = playedList.find((p) => p.owner === c.owner && p.game === (c.game || 'modern')
     && parseInt(p.guid.split('-').pop(), 16) === profile.id);
-  if (!p || (p.played == null && p.money == null)) return null;
-  return { seconds: p.played ?? null, money: p.money ?? null, updated: p.updated * 1000 };
+  if (!p || (p.played == null && p.money == null && !p.cooldowns?.length)) return null;
+  return { seconds: p.played ?? null, money: p.money ?? null, cooldowns: p.cooldowns ?? [], updated: p.updated * 1000 };
 }
 
 const rgb = (c) => (c ? `rgb(${c.r}, ${c.g}, ${c.b})` : null);

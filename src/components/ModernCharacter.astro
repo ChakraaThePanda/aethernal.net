@@ -1,5 +1,5 @@
 ---
-import { classColor, qualityVar, classIconUrl, raceIconUrl, rulesetLabel, raceLabel, sortEquipment, lastSeenLabel, playedLabel, moneyParts, cardDate } from '../lib/wow';
+import { classColor, qualityVar, classIconUrl, raceIconUrl, rulesetLabel, raceLabel, sortEquipment, lastSeenLabel, playedLabel, moneyParts, cardDate, cooldownLabel, readyAtLabel } from '../lib/wow';
 
 interface Props {
   c: any; // one entry from src/data/generated/modern.json
@@ -26,11 +26,18 @@ const wowheadParams = (i: any) => {
   return p.toString().replaceAll('%3A', ':');
 };
 const lastSeen = c.lastLogin ? lastSeenLabel(c.lastLogin) : null;
-// /played and money from the AethernalPlayed addon, as of the character's last logout
+// /played and money from the Aethernal.net Relay addon, as of the character's last logout
 // (scripts/played.mjs). Each player picks in game which of the two to share.
 const played = c.played?.seconds != null ? playedLabel(c.played.seconds) : null;
 const money = c.played?.money != null ? moneyParts(c.played.money) : null;
 const asOf = c.played ? cardDate(c.played.updated) : '';
+// Profession cooldowns the player shares (the Profession Cooldowns addon, through the Relay),
+// in the game window's order: ready ones first by name, then soonest first. The page script
+// (lib/cards.ts) keeps the times counting down.
+const now = Date.now() / 1000;
+const cooldowns = [...(c.played?.cooldowns ?? [])].sort((a: any, b: any) =>
+  Math.max(a.ready, now) - Math.max(b.ready, now) || a.name.localeCompare(b.name));
+const wowhead = c.game === 'forever' ? 'https://www.wowhead.com/forever/' : 'https://www.wowhead.com/';
 
 // Where the character stands in its render (measured during the deploy, see scripts/render-figure.mjs).
 // Typical values stand in when it couldn't be measured, so the render still shows.
@@ -52,7 +59,7 @@ const headline = (() => {
 
 const sections = [
   c.equipment?.length > 0 && { key: 'gear', title: 'Gear' },
-  c.professions?.length > 0 && { key: 'profs', title: 'Professions' },
+  (c.professions?.length > 0 || cooldowns.length > 0) && { key: 'profs', title: 'Professions' },
   mplus && { key: 'mplus', title: 'Mythic+' },
   raids.length > 0 && { key: 'raids', title: 'Raids', value: headline },
 ].filter(Boolean) as { key: string; title: string; value?: string | null }[];
@@ -143,21 +150,38 @@ const sections = [
         </div>
       )}
 
-      {c.professions?.length > 0 && (
+      {(c.professions?.length > 0 || cooldowns.length > 0) && (
         <div class="drawer" data-drawer="profs" hidden>
-          <table class="profs">
-            <tbody>
-              {c.professions.map((p: any) => (
-                <tr>
-                  <td title={p.tier ?? undefined}>
-                    {p.name}
-                    {p.max ? <div class="bar"><i style={`width: ${Math.min(100, Math.round((100 * p.skill) / p.max))}%`}></i></div> : null}
-                  </td>
-                  <td class="skill">{p.skill}{p.max ? <span class="muted"> / {p.max}</span> : ''}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          {c.professions?.length > 0 && (
+            <table class="profs">
+              <tbody>
+                {c.professions.map((p: any) => (
+                  <tr>
+                    <td title={p.tier ?? undefined}>
+                      {p.name}
+                      {p.max ? <div class="bar"><i style={`width: ${Math.min(100, Math.round((100 * p.skill) / p.max))}%`}></i></div> : null}
+                    </td>
+                    <td class="skill">{p.skill}{p.max ? <span class="muted"> / {p.max}</span> : ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {cooldowns.length > 0 && (
+            <>
+              <div class="drawer-head cds-head"><span>Cooldowns</span></div>
+              <table class="profs cds">
+                <tbody>
+                  {cooldowns.map((cd: any) => (
+                    <tr data-ready={cd.ready} data-name={cd.name}>
+                      <td><a href={`${wowhead}${cd.kind}=${cd.id}`} target="_blank" rel="noopener">{cd.name}</a></td>
+                      <td class:list={['skill', { ready: cd.ready <= now }]} title={`Ready ${readyAtLabel(cd.ready * 1000)}`}>{cooldownLabel(cd.ready - now)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
         </div>
       )}
 

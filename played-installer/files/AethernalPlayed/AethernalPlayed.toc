@@ -1,9 +1,10 @@
 ## Interface: 120107, 16001
-## Title: Aethernal Played
-## Notes: Shares each character's /played time, and money if you choose, on aethernal.net.
+## Title: Aethernal.net Relay
+## Notes: Shares each character's /played time on aethernal.net, plus money and profession cooldowns if you choose.
 ## Author: Chakraa
-## Version: 1.2
+## Version: 1.3
 ## IconTexture: Interface\AddOns\AethernalPlayed\icon
 ## SavedVariables: AethernalPlayedDB, AethernalPlayedSettings
+## OptionalDeps: ProfessionCooldowns
 
 AethernalPlayed.lua

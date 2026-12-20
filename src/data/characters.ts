@@ -92,8 +92,8 @@ export const blizzardCharacters: BlizzardCharacter[] = [
 // (Midnight) always show HD. Read by scripts/fetch-modern.mjs during each deploy.
 export const SD_OWNERS = ['Will'];
 
-// Who may send /played times: one line per PC, so normally one per person. The Aethernal Played
-// installer (aethernal.net/AethernalPlayed.zip) shows a PC's key; paste it here with the owner's
+// Who may send /played times: one line per PC, so normally one per person. The Aethernal.net Relay
+// installer (aethernal.net/AethernalRelay.zip) shows a PC's key; paste it here with the owner's
 // name. A key only counts for that owner's characters, and deleting its line stops (and removes)
 // its times. Keys are safe to publish.
 // Read by scripts/fetch-modern.mjs during each deploy.

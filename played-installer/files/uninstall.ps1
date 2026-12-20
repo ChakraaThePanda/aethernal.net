@@ -1,9 +1,12 @@
-# Removes Aethernal Played from this PC (run through Uninstall.cmd): the scheduled task, the addon,
-# this PC's key and %LOCALAPPDATA%\AethernalPlayed. Also cleans up the older version of this tool.
-# The /played times the game saved are kept. Installing again creates a new key to send.
+# Removes Aethernal.net Relay from this PC (run through Uninstall.cmd): the scheduled task, the addon,
+# this PC's key and %LOCALAPPDATA%\AethernalPlayed. Also cleans up older versions of this tool,
+# including the task's name from when it was called Aethernal Played.
+# What the game saved is kept. Installing again creates a new key to send.
 $Dir = Join-Path $env:LOCALAPPDATA 'AethernalPlayed'
 
-Unregister-ScheduledTask -TaskName 'Aethernal Played Sync' -Confirm:$false -ErrorAction SilentlyContinue
+foreach ($task in 'Aethernal.net Relay Sync', 'Aethernal Played Sync') {
+  Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
+}
 
 # The game folder from the install, plus the registry entry in case that file is gone.
 $wows = @()
@@ -26,4 +29,4 @@ if ([Security.Cryptography.CngKey]::Exists('AethernalPlayed')) {
   [Security.Cryptography.CngKey]::Open('AethernalPlayed').Delete()
 }
 Remove-Item $Dir -Recurse -Force -ErrorAction SilentlyContinue
-Write-Host 'Aethernal Played removed. Your saved play times in WoW were kept.'
+Write-Host 'Aethernal.net Relay removed. What WoW saved was kept.'

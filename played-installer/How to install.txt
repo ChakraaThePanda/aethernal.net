@@ -1,12 +1,17 @@
-Aethernal Played shows your /played time (and money, if you choose) on your character cards at aethernal.net.
+Aethernal.net Relay shows your /played time on your character cards at aethernal.net, plus
+anything else you choose to share.
 
 1. Extract this zip, then double-click Install.cmd.
 2. It shows a key and copies it for you. Send that key to Pat.
 3. Play as usual. Your time shows on the site within about 15 minutes after you log out.
 
-To choose what you share (time played, and optionally your money), open Options > AddOns >
-Aethernal Played in game, or click it in the minimap's addon menu.
+Only your time played is shared at first. To share more (your money, or your cooldowns if you
+also use the Profession Cooldowns addon), open Options > AddOns > Aethernal.net Relay in game.
+You can also add it to the minimap's addon menu there.
 
-To remove it, double-click Uninstall.cmd. Your times stop updating on the site.
+To remove it, double-click Uninstall.cmd. Your details stop updating on the site.
 
-The latest version is always at https://aethernal.net/AethernalPlayed.zip
+Already installed the older Aethernal Played? Just run Install.cmd from this zip: it updates it
+and keeps your key.
+
+The latest version is always at https://aethernal.net/AethernalRelay.zip

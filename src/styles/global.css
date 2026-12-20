@@ -245,6 +245,14 @@ a.card:hover, a.card:focus-visible {
 .banner .profs .skill .muted { font-weight: normal; }
 .banner .profs .bar { height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); margin-top: 3px; overflow: hidden; }
 .banner .profs .bar i { display: block; height: 100%; background: var(--class, var(--accent)); }
+/* Profession cooldowns, under the professions with a divider (none when they're alone). The label
+   gets a tight line box so the space under the line matches the space above it. */
+.banner .profs + .cds-head { border-top: 1px solid color-mix(in srgb, var(--class, var(--accent)) 25%, transparent); margin: 4px 12px 0; padding: 11px 0 2px; line-height: 1; }
+.banner .cds td:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 0; width: 100%; }
+.banner .cds a { color: var(--text); text-decoration: none; }
+.banner .cds a:hover { text-decoration: underline; }
+.banner .cds .ready { color: var(--ok); }
+.banner .cds tr:first-child td { padding-top: 4px; }
 .banner .rows { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
 .banner .rows td, .banner .rows th { padding: 4px 10px; }
 .banner .rows tbody tr + tr td { border-top: 1px solid rgba(var(--accent-rgb), 0.08); }

@@ -1,7 +1,7 @@
-# Sends this PC's /played times (and money, for players who share it) to aethernal.net. A hidden
-# scheduled task (set up by install.ps1) runs it every 5 minutes. It sends when anything changed,
-# and every 6 hours anyway: the relay only keeps messages for 12 hours, and an upload sent before
-# the key was listed on the site didn't count.
+# Aethernal.net Relay: sends this PC's /played times (and money and profession cooldowns, for
+# players who share them) to aethernal.net. A hidden scheduled task (set up by install.ps1) runs it
+# every 5 minutes. It sends when anything changed, and every 6 hours anyway: the relay only keeps
+# messages for 12 hours, and an upload sent before the key was listed on the site didn't count.
 #
 # Each upload is signed with this PC's own key, which Windows keeps in its key store and never lets
 # out. The site only accepts uploads signed by a key listed next to the owner's name, and only for
@@ -50,6 +50,13 @@ function Get-Field($match, $name) {
   if ($f.Success) { $f.Groups[1].Value } else { 'null' }
 }
 
+# One text field of a saved character as a JSON string, or null when it isn't there. The addon
+# keeps quotes and backslashes out of it, so it needs no escaping.
+function Get-Text($match, $name) {
+  $f = [regex]::Match($match.Groups[2].Value, '\["' + $name + '"\]\s*=\s*"([^"\\]*)"')
+  if ($f.Success) { '"' + $f.Groups[1].Value + '"' } else { 'null' }
+}
+
 # Newest details per character, across every account folder of every game folder.
 function Get-PlayedTimes($wow) {
   $best = @{}
@@ -59,21 +66,39 @@ function Get-PlayedTimes($wow) {
     foreach ($account in $accounts) {
       $file = Join-Path $account.FullName 'SavedVariables\AethernalPlayed.lua'
       if (-not (Test-Path $file)) { continue }
-      # The game writes each character as  ["Player-..."] = { ["field"] = value, ... },
-      foreach ($m in [regex]::Matches((Get-Content $file -Raw), '\["(Player-[\w-]+)"\]\s*=\s*\{([^{}]*)\}')) {
+      # The game writes each character as  ["Player-..."] = { ["field"] = value, ... },  in UTF-8
+      # (cooldown names can have accents).
+      $text = Get-Content $file -Raw -Encoding UTF8
+      foreach ($m in [regex]::Matches($text, '\["(Player-[\w-]+)"\]\s*=\s*\{([^{}]*)\}')) {
         $updated = [regex]::Match($m.Groups[2].Value, '\["updated"\]\s*=\s*(\d+)')
         if (-not $updated.Success) { continue }
         $id = "${game}:$($m.Groups[1].Value)"
         $u = [long]$updated.Groups[1].Value
         if (-not $best[$id] -or $best[$id][3] -lt $u) {
-          # Time played and money are each left out (null) when the player doesn't share them.
-          $best[$id] = @($game, $m.Groups[1].Value, (Get-Field $m 'played'), $u, (Get-Field $m 'money'))
+          # Time played, money and cooldowns are each left out (null) when the player doesn't share them.
+          $best[$id] = @($game, $m.Groups[1].Value, (Get-Field $m 'played'), $u, (Get-Field $m 'money'),
+            (Get-Text $m 'cooldowns'))
         }
       }
     }
   }
-  # As compact JSON rows, [game, guid, played seconds, updated, money in copper], in a fixed order.
-  $best.Keys | Sort-Object | ForEach-Object { '["{0}","{1}",{2},{3},{4}]' -f $best[$_] }
+  # As compact JSON rows, [game, guid, played seconds, updated, money in copper, cooldowns], in a
+  # fixed order.
+  $best.Keys | Sort-Object | ForEach-Object { '["{0}","{1}",{2},{3},{4},{5}]' -f $best[$_] }
+}
+
+# The rows split into uploads that stay under the relay's 4 KB message size, key and signature
+# included (each quote is sent escaped, so it counts twice).
+function Split-Rows($rows) {
+  $batches = New-Object Collections.Generic.List[object]
+  $batch = @(); $size = 0
+  foreach ($row in $rows) {
+    $bytes = [Text.Encoding]::UTF8.GetByteCount($row) + ($row.Split('"').Count - 1) + 1
+    if ($batch.Count -and $size + $bytes -gt 3000) { $batches.Add($batch); $batch = @(); $size = 0 }
+    $batch += $row; $size += $bytes
+  }
+  if ($batch.Count) { $batches.Add($batch) }
+  , $batches
 }
 
 New-Item -ItemType Directory -Force $Dir | Out-Null
@@ -92,9 +117,8 @@ try {
   $signer.HashAlgorithm = [Security.Cryptography.CngAlgorithm]::Sha256
   $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-  # 40 characters per message stays well under the relay's 4 KB message size.
-  for ($i = 0; $i -lt $rows.Count; $i += 40) {
-    $data = '{"sent":' + $now + ',"chars":[' + ($rows[$i..([Math]::Min($i + 39, $rows.Count - 1))] -join ',') + ']}'
+  foreach ($batch in (Split-Rows $rows)) {
+    $data = '{"sent":' + $now + ',"chars":[' + ($batch -join ',') + ']}'
     $sig = [Convert]::ToBase64String($signer.SignData([Text.Encoding]::UTF8.GetBytes($data)))
     $body = '{"key":"' + (Get-PublicKey $key) + '","sig":"' + $sig + '","data":"' + $data.Replace('"', '\"') + '"}'
     Invoke-RestMethod -Method Post -Uri $Topic -Body ([Text.Encoding]::UTF8.GetBytes($body)) | Out-Null

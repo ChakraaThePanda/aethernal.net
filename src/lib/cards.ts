@@ -1,7 +1,9 @@
 // Browser behaviour for the character cards (ModernCharacter.astro, and the Aethernal cards built
-// the same way on /wow): name fitting, faces kept clear of the text, and the section drawers.
+// the same way on /wow): name fitting, faces kept clear of the text, the section drawers and the
+// profession cooldown countdowns.
 // Importing this from a page's script sets it all up once; call fitNames() / holdButtons() again
 // after adding cards to the page.
+import { cooldownLabel } from './wow';
 
 // Character names stay on one line. They share one size, the one that fits the longest name
 // (from 1.35rem), but that shared size doesn't go below 1.2rem; a name too long even for that
@@ -116,6 +118,30 @@ document.addEventListener('click', (e) => {
   }
   holdButtons();
 });
+
+// Profession cooldowns count down from the time each is ready (data-ready, in seconds) against the
+// viewer's clock, since the page is only rebuilt every 15 minutes. Updated every second, for the
+// last hour's minutes and seconds, and only on pages that have any. Like the game's window, ready
+// ones come first, by name, then the rest, soonest first.
+function tickCooldowns() {
+  const now = Date.now() / 1000;
+  const when = (r: HTMLTableRowElement) => Math.max(Number(r.dataset.ready), now);
+  document.querySelectorAll<HTMLTableSectionElement>('.cds tbody').forEach((body) => {
+    const rows = [...body.rows];
+    for (const r of rows) {
+      const left = Number(r.dataset.ready) - now;
+      const cell = r.cells[1];
+      cell.textContent = cooldownLabel(left);
+      cell.classList.toggle('ready', left <= 0);
+    }
+    const sorted = [...rows].sort((a, b) => when(a) - when(b) || a.dataset.name!.localeCompare(b.dataset.name!));
+    if (sorted.some((r, i) => r !== rows[i])) body.append(...sorted);
+  });
+}
+if (document.querySelector('.cds')) {
+  tickCooldowns();
+  setInterval(tickCooldowns, 1000);
+}
 
 let fitQueued = false;
 const nameObserver = new ResizeObserver(() => {

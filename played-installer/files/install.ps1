@@ -1,12 +1,15 @@
-# Installs Aethernal Played on this PC (run through Install.cmd):
+# Installs Aethernal.net Relay on this PC (run through Install.cmd):
 #  - copies the addon into each WoW game folder,
 #  - copies sync.ps1 to %LOCALAPPDATA%\AethernalPlayed and runs it every 5 minutes from a hidden
 #    scheduled task,
 #  - creates this PC's key and shows the public half to send to Pat.
 # Running it again updates everything and keeps the same key. Uninstall.cmd undoes it.
+# The tool was first called Aethernal Played: its folders and key keep that name, so an update
+# keeps the player's data and key.
 $ErrorActionPreference = 'Stop'
 $Dir = Join-Path $env:LOCALAPPDATA 'AethernalPlayed'
-$TaskName = 'Aethernal Played Sync'
+$TaskName = 'Aethernal.net Relay Sync'
+$OldTaskName = 'Aethernal Played Sync'
 $Games = '_retail_', '_forever_'
 
 function Test-WowFolder($path) {
@@ -72,8 +75,10 @@ $action = New-ScheduledTaskAction -Execute 'conhost.exe' `
 $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5)
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
   -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+# The task's name from before the rename goes, so there's only one.
+Unregister-ScheduledTask -TaskName $OldTaskName -Confirm:$false -ErrorAction SilentlyContinue
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings `
-  -Description 'Sends WoW /played times to aethernal.net.' -Force | Out-Null
+  -Description 'Sends what you share from WoW (time played and more) to aethernal.net.' -Force | Out-Null
 Start-ScheduledTask -TaskName $TaskName # the first upload, right away
 Write-Host 'Background sync set up (every 5 minutes).'
 
@@ -84,4 +89,4 @@ Write-Host ''
 Write-Host "  $key" -ForegroundColor Yellow
 Write-Host ''
 Write-Host 'Send it to Pat. Your play time shows on the site once it is added.'
-Write-Host 'In game, the time updates when you log out or type /reload.'
+Write-Host 'In game, what you share updates when you log out or type /reload.'

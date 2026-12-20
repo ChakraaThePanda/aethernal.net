@@ -105,6 +105,22 @@ export function playedLabel(seconds: number): string {
   return d ? `${d}d ${h}h` : `${h}h ${m}m`;
 }
 
+// Time left on a profession cooldown, in its two largest units: "2d 06h", "7h 04m", "12m 05s",
+// "45s", or "Ready".
+export function cooldownLabel(seconds: number): string {
+  const s = Math.ceil(seconds);
+  if (s <= 0) return 'Ready';
+  const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60;
+  const two = (n: number) => String(n).padStart(2, '0');
+  if (d) return `${d}d ${two(h)}h`;
+  if (h) return `${h}h ${two(m)}m`;
+  return m ? `${m}m ${two(s % 60)}s` : `${s}s`;
+}
+
+// When a cooldown is ready, for its tooltip: "Dec 22, 2026, 2:15 p.m.", Eastern time.
+export const readyAtLabel = (t: number) =>
+  new Date(t).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Toronto' });
+
 // Money as the game shows it, from copper: gold, silver and copper with their coin icons, starting
 // at the largest coin the character has (so 5s 20c has no gold).
 const COIN = 'https://wow.zamimg.com/images/icons/money-';

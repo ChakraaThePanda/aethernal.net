@@ -8,4 +8,5 @@ src/data/generated/
 
 # Built during the deploy workflow
 public/played.json
+public/AethernalRelay.zip
 public/AethernalPlayed.zip
