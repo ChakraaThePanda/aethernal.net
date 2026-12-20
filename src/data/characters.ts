@@ -83,6 +83,8 @@ export const blizzardCharacters: BlizzardCharacter[] = [
   { name: 'Xtremsniper Ninenineight', region: 'us', namespace: 'profile-forever-us', owner: 'Will', game: 'forever', ruleset: 'PVP' },
   { name: 'Selven Windfury', region: 'us', namespace: 'profile-forever-us', owner: 'Will', game: 'forever', ruleset: 'PVP' },
   { name: 'Diane Gauthier', region: 'us', namespace: 'profile-forever-us', owner: 'Will', game: 'forever', ruleset: 'PVP' },
+  { name: 'Selven Moocowski', region: 'us', namespace: 'profile-forever-us', owner: 'Will', game: 'forever', ruleset: 'RP-PVP' },
+  { name: 'Maggie Moocowski', region: 'us', namespace: 'profile-forever-us', owner: 'Will', game: 'forever', ruleset: 'RP-PVP' },
 ];
 
 // Forever has both HD (modern) and SD (original) character models. Cards show the HD render and
