@@ -77,14 +77,21 @@ const commanderNames = commanders.map((c) => c.name).join(' & ');
     background: rgba(var(--bg-rgb), 0.8); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px;
   }
   .compact .price { font-size: 0.68rem; padding: 0 7px; }
-  .owner-tag {
-    font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
-    color: var(--owner, var(--text)); background: rgba(var(--bg-rgb), 0.8);
-    border: 1px solid var(--owner, var(--border)); border-radius: 999px; padding: 1px 9px;
-  }
   /* A box-shadow rather than a drop-shadow filter: the filter rasterizes the pips, blurring them. */
   .pips { position: absolute; top: 10px; right: 10px; display: flex; gap: 3px; }
   .pips img { display: block; width: 18px; height: 18px; border-radius: 50%; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
   .compact .pips { top: 8px; right: 8px; gap: 2px; }
   .compact .pips img { width: 15px; height: 15px; }
+  /* Phones, two to a row: smaller text, so it stays clear of the tags and mana symbols at the top. */
+  @media (max-width: 480px) {
+    .deck, .deck.compact { aspect-ratio: 6 / 5; }
+    .label, .compact .label { padding: 8px 10px; max-width: 100%; }
+    .name, .compact .name { font-size: 0.88rem; }
+    .commander, .compact .commander { font-size: 0.72rem; }
+    .name, .commander { line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+    .tags, .pips, .compact .tags, .compact .pips { top: 8px; }
+    .tags, .compact .tags { left: 8px; }
+    .pips, .compact .pips { right: 8px; gap: 2px; }
+    .pips img { width: 15px; height: 15px; }
+  }
 </style>

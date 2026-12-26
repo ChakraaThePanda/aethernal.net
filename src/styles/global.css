@@ -53,6 +53,7 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: 0.03em; line-heig
 h1 { font-size: clamp(1.6rem, 4vw, 2.2rem); color: var(--accent); margin: 0 0 8px; text-shadow: 0 0 18px rgba(var(--accent-rgb), 0.25); }
 h2 { font-size: 1.3rem; margin: 40px 0 16px; }
 h3 { font-size: 1rem; color: var(--muted); margin: 24px 0 12px; }
+@media (max-width: 480px) { h2 { font-size: 1.15rem; } }
 .lead { color: var(--muted); margin: 0 0 24px; max-width: 60ch; }
 
 .section-title { display: flex; align-items: center; gap: 12px; }
@@ -100,6 +101,13 @@ a.card:hover, a.card:focus-visible {
   color: var(--text); text-decoration: none; font-size: 0.9rem;
 }
 .pill:hover, .pill:focus-visible { border-color: var(--border-hi); color: var(--accent); }
+button.pill { cursor: pointer; font: inherit; font-size: 0.9rem; }
+.pill[aria-pressed="true"] { border-color: var(--owner, var(--border-hi)); color: var(--owner, var(--accent)); background: var(--accent-soft); }
+@media (max-width: 700px) { .pill { padding-block: 9px; } }
+
+/* Deck tiles, on the MTG page and the homepage. */
+.decks { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+@media (max-width: 480px) { .decks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
 
 .muted { color: var(--muted); }
 .small { font-size: 0.85rem; }
@@ -110,16 +118,17 @@ a.card:hover, a.card:focus-visible {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
 
-/* Hardcore characters (Aethernal, and Forever's Hardcore ruleset) on the home roster and /wow cards. */
-.hardcore {
+/* Small tags: whose deck or character it is, and Hardcore characters (HC). */
+.owner-tag, .hardcore {
   display: inline-block; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
-  color: #ff9a9d; background: #2e1414; border: 1px solid #c41e3a; border-radius: 999px; padding: 0 8px; line-height: 1.6;
+  line-height: 1; border: 1px solid; border-radius: 999px; padding: 4px 9px; white-space: nowrap;
 }
-.hardcore[hidden] { display: none; }
+.owner-tag { color: var(--owner, var(--text)); background: rgba(var(--bg-rgb), 0.8); border-color: var(--owner, var(--border)); }
+.hardcore { color: #ff9a9d; background: #2e1414; border-color: #c41e3a; }
 
 /* ---------- WoW page character cards ("banner" cards) ----------
    Built at deploy time for Forever/Modern (ModernCharacter.astro) and in the browser for Aethernal
-   (wow.astro), so the styles live here. Top to bottom: a row of pills (owner, HC) with the realm or
+   (wow.astro), so the styles live here. Top to bottom: the HC tag with the realm or
    ruleset; portrait, name and info lines (guild just above last seen); stat chips; section buttons
    that open drawers below them. Behind it all, the character's render, big and standing in the card's right half, with a shade on the left so the
    text stays readable and see-through buttons so the character shows through. */
@@ -160,16 +169,11 @@ a.card:hover, a.card:focus-visible {
 .banner .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 14px 0; min-height: 34px; }
 .banner .pills { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; min-width: 0; }
 .banner .where {
-  margin-left: auto; font-size: 0.64rem; letter-spacing: 0.06em; text-transform: uppercase; text-shadow: 0 1px 3px #000;
+  margin-left: auto; font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; text-shadow: 0 1px 3px #000;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
 .banner .where a { color: inherit; text-decoration: none; }
 .banner .where a:hover { text-decoration: underline; }
-.banner .owner, .banner .hardcore {
-  font-size: 0.66rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
-  line-height: 1; border-radius: 999px; padding: 4px 9px; white-space: nowrap;
-}
-.banner .owner { color: var(--owner, var(--text)); background: rgba(var(--bg-rgb), 0.75); border: 1px solid var(--owner, var(--border)); }
 /* Portrait on its own row above the name, so names start at the card's left edge and leave the right half to the character. */
 .banner header { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 16px 0; }
 .banner .portrait { position: relative; flex-shrink: 0; width: 46px; height: 46px; }
@@ -221,6 +225,7 @@ a.card:hover, a.card:focus-visible {
 }
 /* Odd number of buttons: Gear moves to the bottom and fills the row, instead of leaving a gap. */
 .banner .sections:has(> button:last-child:nth-child(odd)) button[data-open="gear"] { grid-column: 1 / -1; order: 1; }
+@media (max-width: 700px) { .banner .sections button { padding-block: 9px; } }
 .banner .sections button:hover { border-color: rgba(var(--accent-rgb), 0.4); }
 .banner .sections button::before { content: '\25B8'; color: var(--class, var(--accent)); margin-right: 6px; transition: transform 0.15s; }
 .banner .sections button[aria-expanded="true"] { border-color: color-mix(in srgb, var(--class, var(--accent)) 60%, transparent); }
@@ -265,11 +270,12 @@ a.card:hover, a.card:focus-visible {
 .banner .raids td.num { padding-left: 4px; padding-right: 8px; }
 .banner .raids .done { color: var(--ok); font-weight: 600; }
 
-/* One color per person, used by owner tags, the WoW page boxes and the MTG filter. */
+/* One color per person, used by owner tags, the WoW page boxes and the MTG filter. Class colors, a bit
+   lighter where the real one is too dark to read as text. */
 [data-owner="Pat"] { --owner: #ff7c0a; }  /* Druid orange */
-[data-owner="Mimi"] { --owner: #0070dd; } /* Shaman blue */
+[data-owner="Mimi"] { --owner: #3a96f7; } /* Shaman blue */
 [data-owner="Clo"] { --owner: #aad372; }  /* Hunter green */
-[data-owner="Alex"] { --owner: #c41e3a; } /* Death Knight red */
+[data-owner="Alex"] { --owner: #ee5468; } /* Death Knight red */
 [data-owner="Blinky"] { --owner: #fff468; } /* Rogue yellow */
 [data-owner="Mathew"] { --owner: #8788ee; } /* Warlock purple */
 [data-owner="Will"] { --owner: #f48cba; }   /* Paladin pink */

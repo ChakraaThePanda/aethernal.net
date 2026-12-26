@@ -44,7 +44,7 @@ export const nav: NavItem[] = [
         label: 'World of Warcraft',
         tiles: [
           { href: '/wow/', label: 'Our Characters', description: `Pat, Mimi and friends on Forever, ${CURRENT_EXPANSION} and Aethernal`, icon: 'characters' },
-          { href: 'https://wow.aethernal.net/', label: 'Account Panel', description: 'Sign up or manage your account', icon: 'realm', section: 'Aethernal server' },
+          { href: 'https://wow.aethernal.net/', label: 'Account Panel', description: 'Sign up or manage your account', icon: 'realm', section: 'Aethernal Server' },
           { href: 'https://wow.aethernal.net/armory', label: 'Armory', description: 'Look up Aethernal characters and guilds', icon: 'armory' },
         ],
       }

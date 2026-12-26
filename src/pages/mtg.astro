@@ -211,14 +211,11 @@ const plural = (n: number) => `${n} deck${n === 1 ? '' : 's'}`;
 
   .stats { margin-top: 56px; }
   .stats-filter { margin: -4px 0 8px; }
-  .stats-filter .pill { cursor: pointer; font: inherit; font-size: 0.9rem; }
-  .stats-filter .pill[aria-pressed="true"] {
-    border-color: var(--owner, var(--border-hi)); color: var(--owner, var(--accent)); background: var(--accent-soft);
-  }
   .stats-filter .pill[aria-pressed="false"] { color: var(--muted); }
   .precons-toggle { margin-left: 8px; }
+  @media (max-width: 480px) { .precons-toggle { margin-left: 0; } }
   .stats-summary { margin: 0 0 14px; min-height: 1.4em; }
-  .charts { display: grid; gap: 14px; grid-template-columns: 1fr 1fr; }
+  .charts { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
   @media (max-width: 720px) { .charts { grid-template-columns: 1fr; } }
   .chart { margin: 0; padding: 14px 16px 12px; min-width: 0; }
   .chart.wide { grid-column: 1 / -1; }
@@ -254,9 +251,6 @@ const plural = (n: number) => `${n} deck${n === 1 ? '' : 's'}`;
     width: 244px; height: auto; border-radius: 12px;
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.08);
   }
-  .decks { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
-  .precons { grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 10px; }
-  @media (max-width: 480px) {
-    .decks, .precons { grid-template-columns: repeat(2, 1fr); gap: 10px; }
-  }
+  .precons { grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); }
+  @media (max-width: 480px) { .precons { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
