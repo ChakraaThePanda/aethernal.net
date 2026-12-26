@@ -84,6 +84,52 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
   window.addEventListener('popstate', fromHash);
   fromHash();
 
+  // The link button in a person's header copies a link to their box. It always names the tab, so
+  // links keep working if another tab becomes the first one. A check shows briefly once copied.
+  document.addEventListener('click', async (e) => {
+    const button = (e.target as Element).closest?.<HTMLElement>('.copy-link');
+    if (!button) return;
+    e.preventDefault(); // don't open or close the box
+    const tab = button.closest<HTMLElement>('[data-section]')!.dataset.section!;
+    const owner = button.closest<HTMLElement>('.person')!.dataset.owner!;
+    const hash = [tab, owner].map((s) => encodeURIComponent(s.toLowerCase())).join('+');
+    try {
+      await navigator.clipboard.writeText(`${location.origin}${location.pathname}#${hash}`);
+    } catch {
+      button.title = "Couldn't Copy";
+      return;
+    }
+    button.classList.add('copied');
+    button.title = 'Copied';
+    setTimeout(() => { button.classList.remove('copied'); button.title = 'Copy Link'; }, 1500);
+  });
+
+  // Class icons in a person's header: as many whole ones as fit, highest level first, then a "+N" for
+  // the rest. Refitted when the space changes (phone rotated, tab shown).
+  const ICON = 22;
+  const fitIcons = (box: HTMLElement) => {
+    if (!box.clientWidth) return; // hidden tab
+    const icons = [...box.querySelectorAll('img')];
+    const gap = parseFloat(getComputedStyle(box).columnGap);
+    const step = ICON + gap;
+    const fits = icons.length * step - gap <= box.clientWidth;
+    const shown = fits ? icons.length : Math.max(0, Math.floor((box.clientWidth - ICON) / step));
+    icons.forEach((img, i) => { img.hidden = i >= shown; });
+    box.querySelector('.extra')?.remove();
+    if (fits) return;
+    const extra = document.createElement('span');
+    extra.className = 'extra';
+    extra.textContent = `+${icons.length - shown}`;
+    extra.title = icons.slice(shown).map((img) => img.title).join('\n');
+    box.append(extra);
+  };
+  const iconObserver = new ResizeObserver((entries) => entries.forEach((e) => fitIcons(e.target as HTMLElement)));
+  const watchIcons = () => {
+    iconObserver.disconnect();
+    document.querySelectorAll('.person .icons').forEach((box) => iconObserver.observe(box));
+  };
+  watchIcons();
+
   // Aethernal: fetched live from the account panel's public API.
   const root = document.getElementById('aethernal');
   const realmDot = document.getElementById('realm-dot');
@@ -156,6 +202,7 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
           <span class="chev" aria-hidden="true"></span>
           <span class="who">${esc(g.owner)}</span>
           <span class="n">${g.chars.length}</span>
+          <button type="button" class="copy-link" title="Copy Link" aria-label="Copy link to ${esc(g.owner)}'s characters"></button>
           <span class="icons">${g.chars.map((c) => `<img src="${classIcon(c)}" alt="${esc(c.className)}" title="${esc(`${c.name} · Level ${c.level} ${c.className}`)}" width="22" height="22" loading="lazy">`).join('')}</span>
         </summary>
         <div class="chars">${g.chars.map(card).join('')}</div>
@@ -172,6 +219,7 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
     realmDot.title = `Aethernal server: ${text}`;
   };
 
+  let linkFollowed = false;
   async function loadAethernal() {
     try {
       const res = await fetch(root.dataset.api);
@@ -193,8 +241,13 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
         button.setAttribute('aria-expanded', 'true');
         card.querySelector(`[data-drawer="${key}"]`).hidden = false;
       }
+      // A direct link to someone's box here can only be followed once the boxes exist: on the first
+      // load, and never again, so a later refresh doesn't move the page.
+      if (!linkFollowed && !root.closest('[data-section]').hidden) fromHash();
+      linkFollowed = true;
       holdButtons();
       fitNames();
+      watchIcons();
       window.$WowheadPower?.refreshLinks();
     } catch {
       setDot(false, 'Unreachable');
@@ -245,7 +298,7 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
      Not on phones, which keep their side margins. */
   :global(.person) {
     margin: 0 -8px 12px; border: 1px solid var(--border); border-left: 3px solid var(--owner, var(--border-hi));
-    border-radius: 10px; background: var(--panel);
+    border-radius: 10px; background: var(--panel); scroll-margin-top: 76px; /* clears the sticky header */
   }
   :global(.person[open]) { padding-bottom: 10px; }
   @media (max-width: 700px) { :global(.person) { margin-inline: 0; } }
@@ -262,9 +315,37 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
   :global(.person[open] .chev) { transform: rotate(45deg); }
   :global(.person .who) { font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; color: var(--owner, var(--text)); }
   :global(.person summary:hover .who) { filter: brightness(1.15); }
-  /* A class icon per character, on the right. */
-  :global(.person .icons) { display: flex; gap: 4px; margin-left: auto; overflow: hidden; min-width: 0; }
+  /* Copy-link button: shows when the header is hovered or the button has keyboard focus, and always
+     on touch screens. Its space is always kept so nothing moves. */
+  :global(.person .copy-link) {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/%3E%3C/svg%3E");
+    flex: none; width: 24px; height: 24px; margin: 0 -4px; padding: 5px; border: 0; border-radius: 4px;
+    background: none; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity 0.15s;
+  }
+  :global(.person .copy-link::before) {
+    content: ''; display: block; width: 14px; height: 14px; background: currentColor;
+    -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat;
+  }
+  :global(.person summary:hover .copy-link), :global(.person .copy-link:focus-visible), :global(.person .copy-link.copied) { opacity: 1; }
+  :global(.person .copy-link:hover) { color: var(--accent); }
+  :global(.person .copy-link:focus-visible) { outline: 2px solid var(--accent); }
+  :global(.person .copy-link.copied) {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+    color: var(--ok);
+  }
+  @media (hover: none) { :global(.person .copy-link) { opacity: 1; } }
+  /* A class icon per character, on the right. The box fills the free space whatever it holds, so the
+     script can work out how many icons fit (fitIcons). */
+  :global(.person .icons) { display: flex; gap: 4px; flex: 1; justify-content: flex-end; overflow: hidden; min-width: 0; }
   :global(.person .icons img) { border-radius: 3px; flex: none; }
+  :global(.person .icons img[hidden]) { display: none; }
+  :global(.person .icons .extra) {
+    flex: none; width: 22px; line-height: 22px; text-align: center; font-size: 0.72rem; font-weight: 600; color: var(--muted);
+  }
+  /* Phones: a finger-sized tap area around the link icon, without making the header taller. */
+  @media (max-width: 700px) {
+    :global(.person .copy-link) { width: 44px; height: 44px; padding: 15px; margin: -10px 0 -10px -14px; }
+  }
   :global(.person .chars) {
     display: grid; gap: 16px; padding: 0 8px 0 4px;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));

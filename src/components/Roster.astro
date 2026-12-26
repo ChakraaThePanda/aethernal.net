@@ -20,6 +20,7 @@ const { core, friends } = groupByOwner(Astro.props.chars);
         <span class="chev" aria-hidden="true"></span>
         <span class="who">{g.owner}</span>
         <span class="n">{g.chars.length}</span>
+        <button type="button" class="copy-link" title="Copy Link" aria-label={`Copy link to ${g.owner}'s characters`}></button>
         <span class="icons">
           {g.chars.map((c) => (
             <img src={classIconUrl(c.className)} alt={c.className} title={`${c.name} · Level ${c.level} ${c.className}`} width="22" height="22" loading="lazy" />
