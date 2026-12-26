@@ -19,6 +19,10 @@ export const CLASS_COLORS: Record<string, string> = {
 // Owners whose groups come first on the WoW page, in this order, and start open.
 export const PRIORITY_OWNERS = ['Pat', 'Mimi'];
 
+// Link to a person's box on the WoW page, on a game's tab: /wow/#forever+pat (read by fromHash in wow.astro).
+export const ownerUrl = (tab: string, owner?: string | null) =>
+  `/wow/#${[tab, owner || 'Others'].map((s) => encodeURIComponent(s.toLowerCase())).join('+')}`;
+
 type Rostered = { level?: number | null; owner?: string | null; name: string };
 export interface OwnerGroup<T> { owner: string; chars: T[] }
 

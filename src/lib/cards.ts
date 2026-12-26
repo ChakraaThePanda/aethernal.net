@@ -62,7 +62,7 @@ function alignHeaders() {
 // opens or closes and whenever the cards change size (via fitAll).
 export function holdButtons() {
   document.querySelectorAll('.chars').forEach((grid) => {
-    const cards = [...grid.children].filter((el) => el.matches('.char'));
+    const cards = [...grid.querySelectorAll('.char')];
     const sections = cards.map((card) => card.querySelector<HTMLElement>('.sections')).filter((s): s is HTMLElement => !!s);
     sections.forEach((s) => { s.style.marginTop = ''; });
     const open = cards.flatMap((card) => [...card.querySelectorAll<HTMLElement>('[data-drawer]:not([hidden])')]);

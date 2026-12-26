@@ -85,7 +85,6 @@ a.card:hover, a.card:focus-visible {
 }
 .card-title { font-weight: 600; font-size: 1.05rem; display: flex; align-items: center; gap: 8px; }
 .card-desc { color: var(--muted); font-size: 0.9rem; margin: 0; }
-.ext { font-size: 0.8em; color: var(--muted); }
 
 .tag {
   align-self: flex-start;

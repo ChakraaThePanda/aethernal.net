@@ -1,0 +1,34 @@
+---
+// A character on the WoW page: the full card, plus a one-line tile for the Compact view that opens
+// the card under it. The Cards view shows only the card (see .entry in wow.astro). The
+// Aethernal tab builds the same markup in the browser (card() in wow.astro).
+import ModernCharacter from './ModernCharacter.astro';
+import { cardDate, classColor, classIconUrl, moneyParts, rulesetLabel } from '../lib/wow';
+
+interface Props {
+  c: any; // one entry from src/data/generated/modern.json
+}
+
+const { c } = Astro.props;
+// From 100 gold up the silver and copper are left out, so the amount fits next to the name.
+const parts = c.played?.money != null ? moneyParts(c.played.money) : [];
+const money = parts[0]?.coin === 'gold' && parts[0].amount >= 100 ? parts.slice(0, 1) : parts;
+---
+{c.error ? <ModernCharacter c={c} /> : (
+  <div class="entry" style={`--class: ${classColor(c.className)}`}>
+    <button type="button" class="tile" aria-expanded="false">
+      <img class="face" src={c.avatar ?? classIconUrl(c.className)} alt="" width="36" height="36" loading="lazy" />
+      <span class="lines">
+        <span class="row">
+          <span class="name">{c.name}{rulesetLabel(c.ruleset) === 'Hardcore' && <span class="hardcore" title="Hardcore">HC</span>}</span>
+          {c.lastLogin && <span class="info" title="Last seen">{cardDate(c.lastLogin)}</span>}
+        </span>
+        <span class="row">
+          <span class="what">{c.level} {c.spec ? `${c.spec} ` : ''}{c.className}</span>
+          {money.length > 0 && <span class="info money">{money.map((p) => <span>{p.text}<img src={p.icon} alt={p.coin} width="13" height="13" /></span>)}</span>}
+        </span>
+      </span>
+    </button>
+    <ModernCharacter c={c} />
+  </div>
+)}

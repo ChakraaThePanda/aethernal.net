@@ -15,11 +15,21 @@ const foreverListed = blizzardCharacters.filter((c) => c.game === 'forever');
 // The first tab is the one shown on load (and when the URL names none).
 const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
 ---
-<Base title="Our Characters" description={AETHERNAL_ENABLED
+<Base title="WoW Characters" description={AETHERNAL_ENABLED
   ? `Live World of Warcraft character profiles for Pat, Mimi and friends on Forever, ${CURRENT_EXPANSION} and the Aethernal server.`
   : `Live World of Warcraft character profiles for Pat, Mimi and friends on Forever and ${CURRENT_EXPANSION}.`}>
-  <h1>Our Characters</h1>
-  <p class="lead">{AETHERNAL_ENABLED ? `Our characters on Forever, ${CURRENT_EXPANSION} and Aethernal.` : `Our characters on Forever and ${CURRENT_EXPANSION}.`}</p>
+  <h1>WoW Characters</h1>
+  <div class="intro">
+    <p class="lead">{AETHERNAL_ENABLED ? `Our characters on Forever, ${CURRENT_EXPANSION} and Aethernal.` : `Our characters on Forever and ${CURRENT_EXPANSION}.`}</p>
+    <div class="views" role="group" aria-label="View">
+      <button type="button" data-view="cards" aria-pressed="true" title="Cards">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h5v12H2zM9 2h5v12H9z" /></svg><span>Cards</span>
+      </button>
+      <button type="button" data-view="compact" aria-pressed="false" title="Compact">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h12v3H2zM2 6.5h12v3H2zM2 11h12v3H2z" /></svg><span>Compact</span>
+      </button>
+    </div>
+  </div>
 
   <div class="tabs" role="tablist" aria-label="Game">
     {foreverListed.length > 0 && <button type="button" role="tab" class="tab" data-tab="Forever" aria-selected={String(firstTab === 'Forever')}>Forever <span class="n">{forever.length || ''}</span></button>}
@@ -50,13 +60,15 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
   )}
 
   <script is:inline slot="head">
+    // The view picked last time, set before the page draws so it doesn't flash the other one.
+    try { document.documentElement.classList.toggle('compact', localStorage.getItem('wow-view') === 'compact'); } catch {}
     const whTooltips = { colorLinks: false, iconizeLinks: true, renameLinks: false, iconSize: 'small' };
   </script>
   <script is:inline slot="head" src="https://wow.zamimg.com/js/tooltips.js" defer></script>
 </Base>
 
 <script>
-  import { CLASS_COLORS, groupByOwner, classIconUrl, raceIconUrl, raceLabel, sortEquipment, lastSeenLabel, playedLabel } from '../lib/wow';
+  import { CLASS_COLORS, groupByOwner, classIconUrl, raceIconUrl, raceLabel, sortEquipment, lastSeenLabel, cardDate, playedLabel, ownerUrl } from '../lib/wow';
   import { fitNames, holdButtons } from '../lib/cards';
 
   // Game tabs. The tab is kept in the URL hash (the first tab is left out), and a person's name in
@@ -84,6 +96,24 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
   window.addEventListener('popstate', fromHash);
   fromHash();
 
+  // Cards or Compact, for the whole page, remembered for the next visit. In Compact, each character
+  // is a tile that opens its card.
+  const views = [...document.querySelectorAll<HTMLElement>('[data-view]')];
+  const markView = () => {
+    const view = document.documentElement.classList.contains('compact') ? 'compact' : 'cards';
+    for (const b of views) b.setAttribute('aria-pressed', String(b.dataset.view === view));
+  };
+  for (const b of views) b.addEventListener('click', () => {
+    document.documentElement.classList.toggle('compact', b.dataset.view === 'compact');
+    markView();
+    try { localStorage.setItem('wow-view', b.dataset.view!); } catch { /* storage blocked: only for this visit */ }
+  });
+  markView();
+  document.addEventListener('click', (e) => {
+    const tile = (e.target as Element).closest?.('.tile');
+    tile?.setAttribute('aria-expanded', String(tile.getAttribute('aria-expanded') !== 'true'));
+  });
+
   // The link button in a person's header copies a link to their box. It always names the tab, so
   // links keep working if another tab becomes the first one. A check shows briefly once copied.
   document.addEventListener('click', async (e) => {
@@ -92,9 +122,8 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
     e.preventDefault(); // don't open or close the box
     const tab = button.closest<HTMLElement>('[data-section]')!.dataset.section!;
     const owner = button.closest<HTMLElement>('.person')!.dataset.owner!;
-    const hash = [tab, owner].map((s) => encodeURIComponent(s.toLowerCase())).join('+');
     try {
-      await navigator.clipboard.writeText(`${location.origin}${location.pathname}#${hash}`);
+      await navigator.clipboard.writeText(location.origin + ownerUrl(tab, owner));
     } catch {
       button.title = "Couldn't Copy";
       return;
@@ -160,6 +189,17 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
     const seen = c.online ? 'Online now'
       : c.lastSeen ? lastSeenLabel(c.lastSeen) : '';
     return `
+      <div class="entry" style="--class: ${color}">
+      <button type="button" class="tile" aria-expanded="false">
+        <img class="face" src="${classIcon(c)}" alt="" width="36" height="36" loading="lazy">
+        <span class="lines">
+          <span class="row">
+            <span class="name">${esc(c.name)}${c.hardcore ? '<span class="hardcore" title="Hardcore">HC</span>' : ''}</span>
+            ${c.online ? '<span class="info">Online now</span>' : c.lastSeen ? `<span class="info" title="Last seen">${cardDate(c.lastSeen)}</span>` : ''}
+          </span>
+          <span class="row"><span class="what">${c.level} ${c.spec ? `${esc(c.spec)} ` : ''}${esc(c.className)}</span></span>
+        </span>
+      </button>
       <article class="char banner panel" style="--class: ${color}" data-name="${esc(c.name)}">
         <div class="glow"></div><div class="shade"></div>
         <div class="top">
@@ -188,7 +228,8 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
           ${gear ? `<div class="drawer" data-drawer="gear" hidden><ul class="gear">${gear}</ul></div>` : ''}
           ${professions ? `<div class="drawer" data-drawer="profs" hidden><table class="profs"><tbody>${professions}</tbody></table></div>` : ''}
         </div>
-      </article>`;
+      </article>
+      </div>`;
   }
 
   // Same markup as Roster.astro: one box per person, Pat & Mimi's open, then friends' under a heading.
@@ -230,9 +271,13 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
       const boxes = new Map([...root.querySelectorAll('.person')].map((d) => [d.dataset.owner, d.open]));
       const wasOpen = [...root.querySelectorAll('[data-open][aria-expanded="true"]')]
         .map((b) => [b.closest('.char').dataset.name, b.dataset.open]);
+      const tilesOpen = new Set([...root.querySelectorAll('.tile[aria-expanded="true"] + .char')].map((el) => el.dataset.name));
       root.innerHTML = data.characters.length
         ? roster(data.characters, (g, isCore) => boxes.get(g.owner) ?? isCore)
         : '<p class="panel empty muted">No characters to show yet.</p>';
+      root.querySelectorAll('.tile + .char').forEach((el) => {
+        if (tilesOpen.has(el.dataset.name)) el.previousElementSibling.setAttribute('aria-expanded', 'true');
+      });
       for (const [name, key] of wasOpen) {
         const card = [...root.querySelectorAll('.char')].find((el) => el.dataset.name === name);
         const button = card?.querySelector(`[data-open="${key}"]`);
@@ -275,6 +320,24 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
 <style>
   /* Global where the Aethernal tab's markup (injected by script) needs it too. */
   :global(.empty) { padding: 18px 20px; margin: 0; }
+  /* The Cards / Compact switch sits at the end of the intro line; just its icons on phones. */
+  .intro { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+  .intro .lead { margin: 0; }
+  .views { flex: none; margin-top: -16px; display: flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--panel); }
+  .views button {
+    display: flex; align-items: center; gap: 7px; padding: 7px 12px; border: 0; background: none; cursor: pointer;
+    font: inherit; font-size: 0.85rem; font-weight: 500; color: var(--muted);
+  }
+  .views button + button { border-left: 1px solid var(--border); }
+  .views button:hover { color: var(--text); }
+  .views button[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+  .views button:focus-visible { outline-offset: -2px; }
+  .views svg { width: 14px; height: 14px; fill: currentColor; }
+  @media (max-width: 700px) {
+    .views span { display: none; }
+    .views button { padding: 12px 14px; }
+    .views svg { width: 16px; height: 16px; }
+  }
   .tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--border); margin: 0 0 20px; }
   .tab {
     font: inherit; font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; letter-spacing: 0.03em;
@@ -350,5 +413,37 @@ const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
     display: grid; gap: 16px; padding: 0 8px 0 4px;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
   }
+  /* Cards view: just the card, as if the entry around it weren't there. */
+  :global(.entry) { display: contents; }
+  :global(.tile) { display: none; }
+  /* Compact view: a tile per character, with its card under it once opened. */
+  :global(.compact .chars) { gap: 8px; align-items: start; }
+  :global(.compact .entry) {
+    display: block; min-width: 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--class) 14%, transparent), transparent 60%);
+  }
+  :global(.compact .entry:hover) { border-color: color-mix(in srgb, var(--class) 60%, transparent); }
+  :global(.compact .tile) {
+    display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; padding: 7px 10px;
+    border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.8rem; line-height: 1.3; text-align: left; white-space: nowrap; cursor: pointer;
+  }
+  :global(.tile:focus-visible) { outline-offset: -2px; }
+  :global(.tile .face) { width: 36px; height: 36px; border-radius: 6px; border: 2px solid var(--class); }
+  /* Two rows, name and last seen, then class and money, each on one shared text line. */
+  :global(.tile .row) { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  :global(.tile .name), :global(.tile .what) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  :global(.tile .name) { font-size: 0.92rem; font-weight: 700; color: var(--class); }
+  :global(.tile .hardcore) { margin-left: 6px; padding: 2px 7px; vertical-align: 0.15em; }
+  :global(.tile .info) { flex: none; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+  :global(.tile .money) { display: flex; gap: 0.45em; }
+  :global(.tile .money img) { display: inline-block; width: 1em; height: 1em; margin-left: 0.2em; vertical-align: -0.12em; }
+  @media (max-width: 480px) {
+    :global(.compact .tile) { gap: 8px; padding-inline: 8px; font-size: 0.75rem; }
+    :global(.tile .name) { font-size: 0.86rem; }
+    :global(.tile .info) { font-size: 0.7rem; }
+    :global(.tile .money > span + span) { display: none; }
+  }
+  :global(.compact .tile[aria-expanded="false"] + .char) { display: none; }
+  :global(.compact .entry .char) { border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
   :global(.friends-title) { font-size: 1rem; color: var(--muted); margin: 28px 0 12px; }
 </style>
