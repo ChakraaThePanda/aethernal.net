@@ -1,9 +1,11 @@
 ---
 // One game's characters on the WoW page, one full-width box per person: Pat & Mimi's open, then
 // friends' (closed) under a Friends heading. Each box's header has the person's name, how many
-// characters they have and a class icon per character. The Aethernal tab builds the same markup
+// characters they have and a class icon per character; under it, their total gold and time played
+// if they share any (OwnerTotals.astro). The Aethernal tab builds the same markup, minus the totals,
 // in the browser (roster() in wow.astro); the styles live in wow.astro.
 import ModernCharacter from './ModernCharacter.astro';
+import OwnerTotals from './OwnerTotals.astro';
 import { classIconUrl, groupByOwner } from '../lib/wow';
 
 interface Props {
@@ -27,6 +29,7 @@ const { core, friends } = groupByOwner(Astro.props.chars);
           ))}
         </span>
       </summary>
+      <OwnerTotals chars={g.chars} />
       <div class="chars">
         {g.chars.map((c) => <ModernCharacter c={c} />)}
       </div>

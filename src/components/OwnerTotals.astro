@@ -1,0 +1,50 @@
+---
+// The tiles under a person's header on the WoW page: total gold, gold per faction and total time
+// played, over the characters that share them. Nothing at all when none do.
+import { groupTotals, moneyParts, playedLabel } from '../lib/wow';
+
+interface Props {
+  chars: any[];
+}
+
+const { seconds, money, factions } = groupTotals(Astro.props.chars);
+const gold = [
+  ...(money != null ? [{ name: 'Total Gold', icon: null, money }] : []),
+  ...factions,
+];
+---
+{(gold.length > 0 || seconds != null) && (
+  <div class="totals">
+    {gold.map((g) => (
+      <div class="total">
+        <span class="label">{g.icon && <img src={g.icon} alt="" width="20" height="20" />}{g.name}</span>
+        <b>{moneyParts(g.money).map((p) => <span>{p.text}<img src={p.icon} alt={p.coin} width="13" height="13" /></span>)}</b>
+      </div>
+    ))}
+    {seconds != null && (
+      <div class="total played"><span class="label">Total Played</span><b>{playedLabel(seconds)}</b></div>
+    )}
+  </div>
+)}
+
+<style>
+  .totals { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin: 0 8px 12px 4px; white-space: nowrap; }
+  .total { padding: 8px 12px; border-radius: 6px; background: var(--panel-alt); border: 1px solid var(--border); }
+  .label { display: flex; align-items: center; gap: 7px; height: 20px; margin-bottom: 2px; font-size: 0.72rem; color: var(--muted); }
+  .label img { border-radius: 4px; }
+  b { display: flex; gap: 0.45em; font-weight: 600; font-variant-numeric: tabular-nums; }
+  b img { display: inline-block; width: 1em; height: 1em; margin-left: 0.2em; vertical-align: -0.12em; }
+
+  /* Narrow screens: total gold and time played on the first row, the factions on a second one. */
+  @media (max-width: 960px) {
+    .totals { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+    .total:first-child { order: -2; }
+    .played { order: -1; }
+    /* A lone tile, or a lone faction, takes its whole row. */
+    .total:only-child, .total:nth-child(2):has(+ .played) { grid-column: 1 / -1; }
+  }
+  /* Phones: only the largest coin. */
+  @media (max-width: 500px) {
+    b > span + span { display: none; }
+  }
+</style>

@@ -133,3 +133,26 @@ export function moneyParts(copper: number) {
   const first = parts.findIndex((p) => p.amount > 0);
   return parts.slice(first < 0 ? 2 : first).map((p) => ({ ...p, text: p.amount.toLocaleString('en-US'), icon: `${COIN}${p.coin}.gif` }));
 }
+
+// A person's totals on the WoW page, summed over their characters in one game: time played, money,
+// and money per faction (only factions with a character sharing it). Null where nothing is shared.
+const FACTIONS = [
+  { type: 'ALLIANCE', name: 'Alliance', icon: `${ICONS}/ui_alliance_7legionmedal.jpg` },
+  { type: 'HORDE', name: 'Horde', icon: `${ICONS}/ui_hordeicon.jpg` },
+];
+type Shared = { faction?: string | null; played?: { seconds: number | null; money: number | null } | null };
+export function groupTotals(chars: Shared[]) {
+  const sum = (values: (number | null | undefined)[]) => {
+    const shared = values.filter((v) => v != null);
+    return shared.length ? shared.reduce((a, b) => a + b, 0) : null;
+  };
+  const money = (list: Shared[]) => sum(list.map((c) => c.played?.money));
+  return {
+    seconds: sum(chars.map((c) => c.played?.seconds)),
+    money: money(chars),
+    factions: FACTIONS.flatMap((f) => {
+      const total = money(chars.filter((c) => c.faction === f.type));
+      return total == null ? [] : [{ ...f, money: total }];
+    }),
+  };
+}

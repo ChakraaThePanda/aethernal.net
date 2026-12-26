@@ -314,6 +314,7 @@ async function fetchCharacter(api, c) {
     realm: profile.realm?.name ?? null,
     ruleset: profile.ruleset?.name ?? c.ruleset ?? null,
     level: profile.level,
+    faction: profile.faction?.type ?? null, // 'ALLIANCE' or 'HORDE' (or 'NEUTRAL'), for the gold per faction
     race: profile.race.name,
     gender: profile.gender?.name ?? null, // for the race icon when there's no avatar
     className: profile.character_class.name,
@@ -353,7 +354,12 @@ for (const c of characters) {
     tokens[c.region] ??= await getToken(c.region);
     const api = makeApi(tokens[c.region], c.region, c.namespace || `profile-${c.region}`);
     console.log(`Fetching ${c.name}${c.realm ? `-${c.realm}` : ''} (${c.namespace})`);
-    results.push(await fetchCharacter(api, c));
+    // One more try after a hiccup: a missing character also drops out of its owner's totals.
+    results.push(await fetchCharacter(api, c).catch(async (err) => {
+      console.warn(`  ${c.name}: ${err.message}, trying again`);
+      await new Promise((done) => setTimeout(done, 2000));
+      return fetchCharacter(api, c);
+    }));
   } catch (err) {
     console.warn(`  ${c.name}: ${err.message}`);
     results.push({ ...c, error: 'Could not reach the Battle.net API.' });
