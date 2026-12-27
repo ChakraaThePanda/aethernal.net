@@ -1,0 +1,16 @@
+---
+// "All … →" link beside a section heading. The arrow is drawn, not typed: phones take the →
+// character from a fallback font, which sits it off the text's centre line.
+interface Props { href: string }
+const { href } = Astro.props;
+---
+
+<a class="more" href={href}><span><slot /></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h11M9 3.5 13.5 8 9 12.5" /></svg></a>
+
+<style>
+  .more { display: inline-flex; align-items: center; gap: 6px; font-size: 0.9rem; text-decoration: none; white-space: nowrap; }
+  .more:hover { text-decoration: underline; }
+  svg { width: 12px; height: 12px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  /* A bigger tap area on phones, without making the heading row taller. */
+  @media (max-width: 480px) { .more { font-size: min(0.9rem, 4vw); padding: 10px 0; margin: -10px 0; } }
+</style>

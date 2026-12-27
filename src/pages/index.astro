@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import DeckCard from '../components/DeckCard.astro';
+import MoreLink from '../components/MoreLink.astro';
 import { players } from '../data/decks';
 import { AETHERNAL_ENABLED, aethernalApi, GAME_LABELS } from '../data/characters';
 import { deckInfo } from '../lib/archidekt';
@@ -44,7 +45,7 @@ const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { m
   {!AETHERNAL_ENABLED && (
     <div class="section-head first">
       <h2 class="section-title">Recent Characters</h2>
-      <a class="more" href="/wow/">All<span class="word"> Characters</span> →</a>
+      <MoreLink href="/wow/">All Characters</MoreLink>
     </div>
   )}
   <div class="duo">
@@ -75,7 +76,7 @@ const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { m
       {AETHERNAL_ENABLED && (
         <div class="box-head">
           <h2>Characters</h2>
-          <a class="more" href="/wow/">All<span class="word"> Characters</span> →</a>
+          <MoreLink href="/wow/">All Characters</MoreLink>
         </div>
       )}
       <ul class:list={['roster', { all: !AETHERNAL_ENABLED }]}>
@@ -118,7 +119,7 @@ const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { m
     <section>
       <div class="section-head">
         <h2 class="section-title">Recent Decks</h2>
-        <a class="more" href="/mtg/">All<span class="word"> Decks</span> →</a>
+        <MoreLink href="/mtg/">All Decks</MoreLink>
       </div>
       <div class="decks">
         {recentDecks.map((d) => <DeckCard deck={d.deck} owner={d.owner} showPrice={false} />)}
@@ -130,7 +131,7 @@ const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { m
     <section>
       <div class="section-head">
         <h2 class="section-title">Latest Projects</h2>
-        <a class="more" href="https://github.com/ChakraaThePanda">All<span class="word"> on GitHub</span> →</a>
+        <MoreLink href="https://github.com/ChakraaThePanda">All on GitHub</MoreLink>
       </div>
       <div class="repos">
         {repos.map((r) => (
@@ -258,12 +259,13 @@ const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { m
   .section-head h2 { flex: 1; }
   /* Recently played, straight under the hero while the server is off. */
   .section-head.first { margin-top: 0; }
-  .more { font-size: 0.9rem; text-decoration: none; white-space: nowrap; }
-  .more:hover { text-decoration: underline; }
   @media (max-width: 480px) {
-    .section-head { gap: 0; }
+    /* Heading and full link share one line: the smallest phones shrink the heading a little, and the
+       rule between them goes, as there is no room for it. */
+    .section-head { gap: 8px; }
+    .section-head h2 { font-size: min(1.15rem, 4.9vw); white-space: nowrap; }
+    .section-head h2::after { display: none; }
     .word { display: none; }
-    .more { padding: 10px 0 10px 16px; margin: -10px 0; }
   }
 
   /* Realm + characters */
