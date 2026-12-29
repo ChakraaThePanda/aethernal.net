@@ -7,6 +7,7 @@ interface Props {
   title?: string;
   description?: string;
   wide?: boolean; // a wider page, header and footer included
+  card?: string; // the page's own picture for shared links (a 1200x630 JPEG), instead of the site's
 }
 
 const {
@@ -15,6 +16,7 @@ const {
     ? 'Aethernal: our WoW server, characters, MTG decks and other projects.'
     : 'Aethernal: our WoW characters, MTG decks and other projects.',
   wide,
+  card,
 } = Astro.props;
 const fullTitle = title ? `${title} · Aethernal` : 'Aethernal';
 const path = Astro.url.pathname;
@@ -34,14 +36,14 @@ const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWit
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Aethernal" />
-    <meta property="og:title" content={fullTitle} />
+    <meta property="og:title" content={card ? title : fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={new URL(path, 'https://aethernal.net').href} />
-    <meta property="og:image" content="https://aethernal.net/images/og-preview.png" />
-    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image" content={new URL(card ?? '/images/og-preview.png', 'https://aethernal.net').href} />
+    <meta property="og:image:type" content={card ? 'image/jpeg' : 'image/png'} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Aethernal" />
+    <meta property="og:image:alt" content={card ? description : 'Aethernal'} />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

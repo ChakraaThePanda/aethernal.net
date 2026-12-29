@@ -19,9 +19,14 @@ const CLASS_COLORS: Record<string, string> = {
 // Owners who come first on the WoW page, in this order.
 export const PRIORITY_OWNERS = ['Pat', 'Mimi'];
 
-// Link to a person's characters on the WoW page, in one game: /wow/#forever+pat (see read() in wow.astro).
-export const ownerUrl = (tab: string, owner?: string | null) =>
-  `/wow/#${[tab, owner || 'Others'].map((s) => encodeURIComponent(s.toLowerCase())).join('+')}`;
+// Links name a game, a person and one of their characters: /wow/forever/will/selven-iam/. Each is a page of
+// its own, so sharing it shows that character. Characters on the Aethernal server aren't known when the site
+// is built, so theirs go after a #: /wow/#aethernal+will+selven.
+export const placeUrl = (...parts: string[]) => {
+  const p = parts.filter(Boolean).map((s) => encodeURIComponent(s.toLowerCase()));
+  return p[0] === 'aethernal' ? `/wow/#${p.join('+')}` : `/wow/${p.map((s) => `${s}/`).join('')}`;
+};
+export const ownerUrl = (tab: string, owner?: string | null) => placeUrl(tab, owner || 'Others');
 
 type Rostered = { level?: number | null; owner?: string | null; name: string };
 export interface OwnerGroup<T> { owner: string; chars: T[] }
@@ -43,6 +48,22 @@ export function groupByOwner<T extends Rostered>(chars: T[]): { core: OwnerGroup
   };
 }
 
+// Everyone's characters in one game, each with the `key` that names it in links: its name, with the realm
+// added when one person has the same name twice.
+export const nameSlug = (s: string) => s.toLowerCase().replace(/\s+/g, '-');
+export function keyedGroups(roster: any[]): OwnerGroup<any>[] {
+  const { core, friends } = groupByOwner(roster);
+  return [...core, ...friends].map(({ owner, chars }) => {
+    const seen = new Set<string>(), names = chars.map((c) => nameSlug(c.name));
+    return { owner, chars: chars.map((c, i) => {
+      let key = names.indexOf(names[i]) === names.lastIndexOf(names[i]) ? names[i] : nameSlug(`${c.name} ${c.realm ?? c.ruleset ?? ''}`.trim());
+      while (seen.has(key)) key += '-2';
+      seen.add(key);
+      return { ...c, key };
+    }) };
+  });
+}
+
 export const classColor = (name: string) => CLASS_COLORS[name] ?? 'var(--text)';
 
 // Battle.net quality types and AzerothCore quality ids, both mapped to the --qN CSS variables.
@@ -61,6 +82,10 @@ export function raceLabel(race?: string | null): string {
   const m = /^(\w)\w*(?: \w+)* (Skyborne)$/.exec(r);
   return m ? `${m[1]} ${m[2]}` : r;
 }
+
+// One line about a character: "Level 60 Human Fury Warrior of <Coureurs des Bois>".
+export const summary = (c: any) =>
+  `Level ${c.level} ${[raceLabel(c.race), c.spec, c.className].filter(Boolean).join(' ')}${c.guild ? ` of <${c.guild}>` : ''}`;
 
 // Forever rulesets, shown in place of the realm. The API's ruleset name (or the
 // fallback in characters.ts) is mapped to one of: PVE, PVP, RP-PVE, RP-PVP, Hardcore.

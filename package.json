@@ -11,6 +11,7 @@
     "fetch:modern": "node --env-file-if-exists=.env scripts/fetch-modern.mjs"
   },
   "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "astro": "^7.3.6",
     "sharp": "^0.35.6"
   }

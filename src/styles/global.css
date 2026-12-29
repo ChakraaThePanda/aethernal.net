@@ -8,7 +8,6 @@
   --bg-rgb: 4, 11, 13;
   --bg-hi: #0d2027;
   --panel: #0b171c;
-  --panel-rgb: 11, 23, 28;
   --panel-alt: #102229;
   --border: #22434f;
   --border-hi: #6fc3ee;
@@ -71,7 +70,6 @@ h3 { font-size: 1rem; color: var(--muted); margin: 24px 0 12px; }
   box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.05) inset, 0 6px 16px rgba(0, 0, 0, 0.4);
 }
 
-.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
 
 .card {
   display: flex; flex-direction: column; gap: 6px;

@@ -1,15 +1,26 @@
 ---
 // Our WoW characters, laid out like the game's character select screen: pick a game, a person, then one
-// of their characters. Links name them, e.g. /wow/#forever+will or /wow/#forever+will+selven-ski.
-import Base from '../layouts/Base.astro';
-import { AETHERNAL_ENABLED, aethernalApi, CURRENT_EXPANSION } from '../data/characters';
-import { loadModern } from '../lib/modern';
+// of their characters. Links name them, e.g. /wow/forever/will/ or
+// /wow/forever/will/selven-ski/ (see placeUrl in lib/wow.ts). Every one of those is this same page, with its
+// own title, description and picture for when it's shared.
+import Base from '../../layouts/Base.astro';
+import { AETHERNAL_ENABLED, aethernalApi, CURRENT_EXPANSION } from '../../data/characters';
+import { cardUrl } from '../../lib/card';
+import { loadModern, places } from '../../lib/modern';
+import { summary } from '../../lib/wow';
+
+export const getStaticPaths = () => [
+  { params: { place: undefined }, props: {} },
+  ...places().map(({ path, ...props }) => ({ params: { place: path }, props })),
+];
+const { c, card } = Astro.props as { c?: any; card?: string };
 
 // Failed lookups are left out: a character only shows up on Battle.net once it has logged in at level 10+.
 const data = JSON.stringify((loadModern()?.characters ?? []).filter((c) => !c.error)).replace(/</g, '\\u003c');
 const games = AETHERNAL_ENABLED ? `Forever, ${CURRENT_EXPANSION} and the Aethernal server` : `Forever and ${CURRENT_EXPANSION}`;
+const description = c ? summary(c) : `Live World of Warcraft character profiles for Pat, Mimi and friends on ${games}.`;
 ---
-<Base wide title="WoW Characters" description={`Live World of Warcraft character profiles for Pat, Mimi and friends on ${games}.`}>
+<Base wide title={c?.name ?? 'WoW Characters'} description={description} card={card && await cardUrl(card, c)}>
   <div class="wow">
     <div class="head">
       <h1>WoW Characters</h1>
@@ -29,7 +40,7 @@ const games = AETHERNAL_ENABLED ? `Forever, ${CURRENT_EXPANSION} and the Aethern
 </Base>
 
 <script>
-  import { cardDate, classColor, classIconUrl, cooldownLabel, groupByOwner, groupTotals, moneyParts, playedLabel, qualityVar, raceLabel, rulesetLabel } from '../lib/wow';
+  import { cardDate, classColor, classIconUrl, cooldownLabel, groupTotals, keyedGroups, moneyParts, nameSlug as slug, placeUrl, playedLabel, qualityVar, raceLabel, rulesetLabel } from '../../lib/wow';
 
   // The Battle.net characters come with the page; everything on screen is drawn from them here.
   const all: any[] = JSON.parse(document.getElementById('data')!.textContent!);
@@ -47,7 +58,6 @@ const games = AETHERNAL_ENABLED ? `Forever, ${CURRENT_EXPANSION} and the Aethern
   // Mythic+ and raids only mean something at the level cap.
   const atCap = (c: any) => !c.maxLevel || c.level >= c.maxLevel;
   const esc = (s: any) => String(s ?? '').replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
-  const slug = (s: string) => s.toLowerCase().replace(/\s+/g, '-');
   const FIG = { top: 0.21, height: 0.6, centerX: 0.5 }; // where characters usually stand in their picture
 
   const day = (t: number) => Date.parse(new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Toronto' }));
@@ -64,19 +74,7 @@ const games = AETHERNAL_ENABLED ? `Forever, ${CURRENT_EXPANSION} and the Aethern
   let game = games[0].dataset.game!, owner = '', who = '';
   let aethernal: any[] | null = null, unreachable = false; // fetched live, further down
   const roster = () => (game === 'aethernal' ? (!unreachable && aethernal) || [] : all.filter((c) => (c.game === 'forever') === (game === 'forever')));
-  // A character is known by name in links; when one person has the same name twice, the realm is added.
-  const groups = () => {
-    const { core, friends } = groupByOwner(roster());
-    return [...core, ...friends].map(({ owner, chars }) => {
-      const seen = new Set<string>(), names = chars.map((c: any) => slug(c.name));
-      return { owner, chars: chars.map((c: any, i) => {
-        let key = names.indexOf(names[i]) === names.lastIndexOf(names[i]) ? names[i] : slug(`${c.name} ${c.realm ?? c.ruleset ?? ''}`.trim());
-        while (seen.has(key)) key += '-2';
-        seen.add(key);
-        return { ...c, key };
-      }) };
-    });
-  };
+  const groups = () => keyedGroups(roster());
   // Characters Battle.net has no render for stand in as their class icon.
   const noArt = (c: any) => `<span class="noart"><img src="${classIconUrl(c.className)}" alt="${esc(c.className)}"></span>`;
   const face = (c: any) => c.avatar ?? classIconUrl(c.className);
@@ -266,7 +264,13 @@ const games = AETHERNAL_ENABLED ? `Forever, ${CURRENT_EXPANSION} and the Aethern
       <img src="${esc(face(x.chars[0]))}" alt=""><span>${esc(x.owner)}</span>${played(x) ? `<small>${ago(played(x)).replace(' months', ' mo')}</small>` : ''}</button>`).join('');
     const scroll = view.querySelector('.scroll')?.scrollTop ?? 0, cdScroll = view.querySelector('.cd-scroll')?.scrollTop ?? 0, same = shown === `${game} ${owner}`;
     shown = `${game} ${owner}`;
-    const c = g && (g.chars.find((x: any) => x.key === who) ?? g.chars.find((x: any) => slug(x.name) === who) ?? g.chars[0]);
+    const found = g?.chars.find((x: any) => x.key === who) ?? g?.chars.find((x: any) => slug(x.name) === who);
+    const c = found ?? g?.chars[0];
+    // Someone is always open on a wide screen, so the address names them; phones have the list on its own too.
+    // A link to someone missing from this refresh keeps their name, so it works again once they're back.
+    if (found) who = found.key;
+    else if (!who && c && !phone.matches) who = c.key;
+    document.title = `${c?.name ?? 'WoW Characters'} · Aethernal`;
     view.innerHTML = g ? person(g, c) : `<p class="panel empty muted">${game === 'aethernal'
       ? (unreachable ? 'The Aethernal server is unreachable right now. It may be offline for maintenance.' : aethernal ? 'No characters to show yet.' : 'Contacting the realm…')
       : `${games.find((b) => b.dataset.game === game)!.textContent} characters appear here once they're on Battle.net.`}</p>`;
@@ -294,7 +298,12 @@ const games = AETHERNAL_ENABLED ? `Forever, ${CURRENT_EXPANSION} and the Aethern
     if (original && img.getAttribute('src') !== original) img.src = original;
     else img.outerHTML = noArt({ className: img.dataset.class });
   }, true);
-  const hash = () => `#${[game, owner.toLowerCase(), who].filter(Boolean).join('+')}`;
+  const url = () => placeUrl(game, owner, who);
+  // What the address names. Links from before each character had a page put it after a #: #forever+will+selven-ski.
+  const named = () => {
+    const from = location.hash.slice(1) || location.pathname.replace(/^\/wow\/?/, '');
+    try { return decodeURIComponent(from).toLowerCase().split(/[+&,/]/).filter(Boolean); } catch { return []; /* damaged link */ }
+  };
   // Where you were in each game, and with each person (`picked`), for this visit: switching games or people,
   // or leaving the page and coming back, returns there.
   const PLACES = 'wow-places';
@@ -308,21 +317,20 @@ const games = AETHERNAL_ENABLED ? `Forever, ${CURRENT_EXPANSION} and the Aethern
   };
   // A game not visited yet opens on the same person.
   const visit = (g: string) => { game = g; ({ owner, who } = places[g] ?? { owner, who: '' }); places.last = g; save(session, PLACES, places); };
-  // Links name a game, a person and a character: #forever+will+selven-ski. The game can be left out: #will.
+  // Opens what the address names. The game can be left out: #will.
   // Says whether the person was found.
   const read = () => {
-    let parts: string[] = [];
-    try { parts = decodeURIComponent(location.hash.slice(1)).toLowerCase().split(/[+&,/]/).filter(Boolean); } catch { /* damaged link */ }
-    const named = parts.find((p) => games.some((b) => b.dataset.game === p));
-    [owner = '', who = ''] = parts.filter((p) => p !== named);
+    const parts = named();
+    const inGame = parts.find((p) => games.some((b) => b.dataset.game === p));
+    [owner = '', who = ''] = parts.filter((p) => p !== inGame);
     const wanted = owner;
     // Without a game: the first one the person plays.
-    game = named ?? games.map((b) => b.dataset.game!).find((g) => { game = g; return owner && groups().some((x) => x.owner.toLowerCase() === owner); }) ?? games[0].dataset.game!;
+    game = inGame ?? games.map((b) => b.dataset.game!).find((g) => { game = g; return owner && groups().some((x) => x.owner.toLowerCase() === owner); }) ?? games[0].dataset.game!;
     render();
     remember();
     return !wanted || owner.toLowerCase() === wanted;
   };
-  const go = (replace = false) => { render(); history[replace ? 'replaceState' : 'pushState'](null, '', hash()); remember(); };
+  const go = (replace = false) => { render(); history[replace ? 'replaceState' : 'pushState'](null, '', url()); remember(); };
 
   // Phones show one thing at a time: the person's list, then the character. Each opens at its top,
   // and going back to a list returns to the same spot in it.
@@ -362,10 +370,10 @@ const games = AETHERNAL_ENABLED ? `Forever, ${CURRENT_EXPANSION} and the Aethern
   window.addEventListener('popstate', read);
   const open = () => {
     let found = true;
-    if (!location.hash && games.some((b) => b.dataset.game === places.last)) { visit(places.last); render(); } else found = read();
+    if (!named().length && games.some((b) => b.dataset.game === places.last)) { visit(places.last); render(); } else found = read();
     // So Back always has a real place to return to. A link to someone not found yet stays as it is until
     // the Aethernal server has answered: they may only play there.
-    if (owner && (found || !live || aethernal)) history.replaceState(null, '', hash());
+    if (owner && (found || !live || aethernal)) history.replaceState(null, '', url());
   };
   open();
 
