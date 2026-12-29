@@ -5,8 +5,15 @@
 $Dir = Join-Path $env:LOCALAPPDATA 'AethernalPlayed'
 
 foreach ($task in 'Aethernal.net Relay Sync', 'Aethernal Played Sync') {
+  Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
   Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
 }
+# The copy that keeps running while WoW is open; stopping the task leaves it open.
+try {
+  Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -OperationTimeoutSec 20 |
+    Where-Object { "$($_.CommandLine)".Contains("$Dir\sync.ps1") } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+} catch { } # Windows can't list what's running: carry on without
 
 # The game folder from the install, plus the registry entry in case that file is gone.
 $wows = @()

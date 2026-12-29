@@ -1,13 +1,16 @@
 # Aethernal.net Relay: sends this PC's /played times (and money and profession cooldowns, for
 # players who share them) to aethernal.net. A hidden scheduled task (set up by install.ps1) runs it
-# every 5 minutes. It sends when anything changed, and every 6 hours anyway: the relay only keeps
-# messages for 12 hours, and an upload sent before the key was listed on the site didn't count.
+# every 5 minutes. While WoW is open it stays running instead, to send within seconds of a logout or
+# a /reload (at most every 5 minutes: the relay takes 250 messages a day) and of the game closing. It
+# sends when anything changed, and every 6 hours anyway: the relay
+# only keeps messages for 12 hours, and an upload sent before the key was listed on the site didn't
+# count.
 #
 # Each upload is signed with this PC's own key, which Windows keeps in its key store and never lets
 # out. The site only accepts uploads signed by a key listed next to the owner's name, and only for
 # that owner's characters, so nothing secret is needed anywhere.
 #
-#   sync.ps1             send if anything changed
+#   sync.ps1             send if anything changed, and keep at it while WoW is open
 #   sync.ps1 -PublicKey  create this PC's key if needed and print its public half
 param([switch]$PublicKey)
 $ErrorActionPreference = 'Stop'
@@ -38,7 +41,6 @@ function Get-PublicKey($key) {
 
 function Write-Log($message) {
   $line = "$((Get-Date).ToString('yyyy-MM-dd HH:mm:ss')) $message"
-  Write-Host $line
   # Keep the log short: the last 200 lines.
   @(Get-Content $LogFile -ErrorAction SilentlyContinue) + $line | Select-Object -Last 200 |
     Set-Content $LogFile -Encoding UTF8
@@ -101,31 +103,70 @@ function Split-Rows($rows) {
   , $batches
 }
 
-New-Item -ItemType Directory -Force $Dir | Out-Null
-if ($PublicKey) { return Get-PublicKey (Get-SigningKey) }
+function Test-Playing { [bool](Get-Process -Name 'Wow' -ErrorAction SilentlyContinue) }
 
-try {
-  $key = Get-SigningKey
-  $wow = (Get-Content (Join-Path $Dir 'wow.txt') -Raw).Trim()
+# Changes whenever the game writes one of the files Get-PlayedTimes reads.
+function Get-SaveStamp($wow) {
+  $files = $Flavors.Keys | Sort-Object | ForEach-Object {
+    Get-Item (Join-Path $wow "$_\WTF\Account\*\SavedVariables\AethernalPlayed.lua") -ErrorAction SilentlyContinue
+  }
+  @($files | ForEach-Object { "$($_.FullName) $($_.LastWriteTimeUtc.Ticks) $($_.Length)" }) -join '|'
+}
+
+# Sends the details if anything changed (or the last upload is getting old).
+function Send-Details($wow) {
   $rows = @(Get-PlayedTimes $wow)
   $chars = $rows -join ','
   $last = Get-Item $LastFile -ErrorAction SilentlyContinue
   if (-not $rows.Count -or ($last -and $last.LastWriteTime -gt (Get-Date).AddHours(-6) -and
-      $chars -eq (Get-Content $LastFile -Raw))) { return }
+      $chars -eq (Get-Content $LastFile -Raw -Encoding UTF8))) { return }
 
+  $key = Get-SigningKey
   $signer = New-Object Security.Cryptography.ECDsaCng($key)
   $signer.HashAlgorithm = [Security.Cryptography.CngAlgorithm]::Sha256
   $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
   foreach ($batch in (Split-Rows $rows)) {
     $data = '{"sent":' + $now + ',"chars":[' + ($batch -join ',') + ']}'
     $sig = [Convert]::ToBase64String($signer.SignData([Text.Encoding]::UTF8.GetBytes($data)))
     $body = '{"key":"' + (Get-PublicKey $key) + '","sig":"' + $sig + '","data":"' + $data.Replace('"', '\"') + '"}'
-    Invoke-RestMethod -Method Post -Uri $Topic -Body ([Text.Encoding]::UTF8.GetBytes($body)) | Out-Null
+    Invoke-RestMethod -Method Post -Uri $Topic -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 30 | Out-Null
   }
-  Set-Content $LastFile $chars -NoNewline -Encoding ASCII
+  Set-Content $LastFile $chars -NoNewline -Encoding UTF8
   Write-Log "Sent details for $($rows.Count) character(s)."
-} catch {
-  Write-Log "Failed: $($_.Exception.Message)"
-  exit 1
 }
+
+New-Item -ItemType Directory -Force $Dir | Out-Null
+if ($PublicKey) { return Get-PublicKey (Get-SigningKey) }
+
+# Only one copy at a time, and the newest wins: Windows only starts another once it has given up on
+# the last one, which can still be open (and stuck).
+try {
+  Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -OperationTimeoutSec 20 |
+    Where-Object { $_.ProcessId -ne $PID -and "$($_.CommandLine)".Contains("$Dir\sync.ps1") } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+} catch { } # Windows can't list what's running: carry on without
+
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+do {
+  # Checked before sending, so there's always one more send after the game has closed.
+  $playing = Test-Playing
+  $failed = $false
+  try {
+    $wow = (Get-Content (Join-Path $Dir 'wow.txt') -Raw).Trim()
+    $stamp = Get-SaveStamp $wow
+    Send-Details $wow
+  } catch {
+    Write-Log "Failed: $($_.Exception.Message)"
+    $failed = $true
+  }
+  if ($playing) {
+    # Until the game closes, or saves once 5 minutes have passed since the last try. A failed send is
+    # tried again then too, and an old upload is renewed.
+    $next = (Get-Date).AddMinutes(5)
+    $renew = (Get-Date).AddHours(1)
+    do { Start-Sleep -Seconds 2 }
+    while ((Test-Playing) -and ((Get-Date) -lt $next -or
+        (-not $failed -and (Get-Date) -lt $renew -and $stamp -eq (Get-SaveStamp $wow))))
+  }
+} while ($playing)
+if ($failed) { exit 1 }

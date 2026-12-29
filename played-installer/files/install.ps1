@@ -1,7 +1,7 @@
 # Installs Aethernal.net Relay on this PC (run through Install.cmd):
 #  - copies the addon into each WoW game folder,
 #  - copies sync.ps1 to %LOCALAPPDATA%\AethernalPlayed and runs it every 5 minutes from a hidden
-#    scheduled task,
+#    scheduled task (it stays running while WoW is open, to send as soon as the game closes),
 #  - creates this PC's key and shows the public half to send to Pat.
 # Running it again updates everything and keeps the same key. Uninstall.cmd undoes it.
 # The tool was first called Aethernal Played: its folders and key keep that name, so an update
@@ -59,7 +59,14 @@ foreach ($game in $Games) {
   Write-Host "Addon installed in $game"
 }
 
-# The sync script and its settings. The old version's upload record goes too.
+# The sync script and its settings. A copy still running (it does while WoW is open) is closed first,
+# so the new one takes over; stopping the task leaves it open. The old version's upload record goes too.
+Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+try {
+  Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -OperationTimeoutSec 20 |
+    Where-Object { "$($_.CommandLine)".Contains("$Dir\sync.ps1") } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+} catch { } # Windows can't list what's running: carry on without
 Copy-Item (Join-Path $PSScriptRoot 'sync.ps1') $Dir -Force
 Unblock-File (Join-Path $Dir 'sync.ps1')
 Set-Content (Join-Path $Dir 'wow.txt') $wow -Encoding UTF8
@@ -69,18 +76,20 @@ Remove-Item (Join-Path $Dir 'last-upload.json'), (Join-Path $Dir 'last-sent.txt'
 $sync = Join-Path $Dir 'sync.ps1'
 $key = & $sync -PublicKey
 
-# Every 5 minutes while signed in, with no window (conhost --headless).
+# Every 5 minutes while signed in, with no window (conhost --headless). A run lasts as long as WoW is
+# open. After an hour Windows gives up on it and starts another, which closes the old one and takes
+# over, so one that got stuck never lasts.
 $action = New-ScheduledTaskAction -Execute 'conhost.exe' `
   -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$sync`""
 $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5)
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
-  -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+  -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 1)
 # The task's name from before the rename goes, so there's only one.
 Unregister-ScheduledTask -TaskName $OldTaskName -Confirm:$false -ErrorAction SilentlyContinue
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings `
   -Description 'Sends what you share from WoW (time played and more) to aethernal.net.' -Force | Out-Null
 Start-ScheduledTask -TaskName $TaskName # the first upload, right away
-Write-Host 'Background sync set up (every 5 minutes).'
+Write-Host 'Background sync set up (every 5 minutes, and as soon as you close WoW).'
 
 Set-Clipboard $key
 Write-Host ''
