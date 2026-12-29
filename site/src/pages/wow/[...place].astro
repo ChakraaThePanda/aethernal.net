@@ -233,8 +233,26 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
       </nav></div>${stage(c)}${tracked(g, c)}</div>`;
   };
 
+  // When not everyone fits, half a person shows at the end of the row, faded, so it's clear there are more.
+  const TILE = 74, NARROWEST = 66, GAP = 2; // widths of the tiles, and the space between them
+  const fade = () => {
+    const { scrollLeft, scrollWidth, clientWidth } = peopleBar;
+    const px = (hidden: number) => `${Math.max(0, Math.min(16, hidden))}px`;
+    peopleBar.style.setProperty('--left', px(scrollLeft));
+    peopleBar.style.setProperty('--right', px(scrollWidth - clientWidth - scrollLeft));
+  };
+  const peek = () => {
+    const width = peopleBar.clientWidth, count = peopleBar.children.length;
+    const all = (width - (count - 1) * GAP) / count; // the tile width that fits everyone
+    const whole = Math.floor(width / (NARROWEST + GAP) - 0.5);
+    peopleBar.style.setProperty('--tile', `${all >= NARROWEST ? Math.min(TILE, all) : (width - whole * GAP) / (whole + 0.5)}px`);
+    fade();
+  };
+  peopleBar.addEventListener('scroll', fade, { passive: true });
+
   // Names shrink to fit their spot rather than being cut off, down to 10px.
   const fit = () => {
+    peek();
     const els = [...document.querySelectorAll<HTMLElement>('.people span, .people small, .nm, .pick .cl, .cdg h4 a, .cdc, .stage h2, .stage header p, .iname, .ench, .prof p, .panels td:first-child')];
     els.forEach((el) => { el.style.fontSize = ''; });
     for (let pass = 0; pass < 3; pass++) {
@@ -447,8 +465,8 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   .realm-dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
 
   /* A face per person. */
-  .people { display: flex; gap: 2px; margin: 18px 0 0; overflow-x: auto; scrollbar-width: none; }
-  .people button { flex: 0 0 74px; min-width: 0; padding: 6px 3px 4px; border-radius: 8px; font: 600 0.78rem var(--font-body); color: var(--owner, var(--text)); opacity: 0.65; }
+  .people { display: flex; gap: 2px; margin: 18px 0 0; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, transparent, #000 var(--left, 0px), #000 calc(100% - var(--right, 0px)), transparent); }
+  .people button { flex: 0 0 var(--tile, 74px); min-width: 0; padding: 6px 3px 4px; border-radius: 8px; font: 600 0.78rem var(--font-body); color: var(--owner, var(--text)); opacity: 0.65; }
   .people button:hover, .people button[aria-pressed="true"] { opacity: 1; }
   .people button[aria-pressed="true"] { background: color-mix(in srgb, var(--owner, var(--accent)) 20%, transparent); }
   .people button:focus-visible { outline-offset: -2px; }
