@@ -522,13 +522,17 @@ const games = AETHERNAL_ENABLED ? `Forever, ${CURRENT_EXPANSION} and the Aethern
   .professions h3, .panels h3 { margin: 0 0 8px; font: 700 0.9rem var(--font-body); letter-spacing: 0; color: var(--text); }
   .panels h3 { margin-bottom: 6px; }
   .profs { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 12px 24px; }
-  .profs + .profs { margin-top: 14px; }
+  .profs + .profs { margin-top: 12px; }
   .prof { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; }
   .prof img { width: 38px; height: 38px; border-radius: 6px; border: 1px solid var(--border); }
   .prof p { display: flex; justify-content: space-between; gap: 8px; margin: 0; font-size: 0.92rem; font-weight: 600; line-height: 1.5; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .prof small { color: var(--muted); font-weight: 400; }
-  .sec .prof img { width: 28px; height: 28px; border-radius: 5px; }
-  .sec .prof p { font-size: 0.82rem; font-weight: 500; }
+  /* Side by side, the secondary ones are smaller. In one column (phones) they all match. */
+  @media (min-width: 960px) {
+    .profs + .profs { margin-top: 14px; }
+    .sec .prof img { width: 28px; height: 28px; border-radius: 5px; }
+    .sec .prof p { font-size: 0.82rem; font-weight: 500; }
+  }
   .bar { display: block; height: 3px; margin-top: 2px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); }
   .bar i { display: block; height: 100%; border-radius: 2px; background: var(--class); }
   .pri .bar { height: 5px; }
@@ -564,7 +568,7 @@ const games = AETHERNAL_ENABLED ? `Forever, ${CURRENT_EXPANSION} and the Aethern
     .select:has(.tracked) .stage { grid-area: c; }
     .select .tracked { grid-area: t; }
   }
-  @media (max-width: 1239px) { .profs { column-gap: 14px; } .sec .prof { gap: 8px; } }
+  @media (min-width: 960px) and (max-width: 1239px) { .profs { column-gap: 14px; } .sec .prof { gap: 8px; } }
   @media (max-width: 1150px) { .doll { grid-template-columns: 210px minmax(0, 1fr) 210px; } .stage header { flex-direction: column; gap: 6px; } }
   @media (min-width: 960px) {
     /* A character's own cooldowns are only listed on phones; here they're in the cooldowns box. */
