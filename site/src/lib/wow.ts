@@ -73,8 +73,10 @@ export const qualityVar = (q: string | number) =>
 
 // Wowhead icons, for characters without a Blizzard picture.
 const ICONS = 'https://wow.zamimg.com/images/wow/icons/large';
+// No name: the question mark.
+export const iconUrl = (name = 'inv_misc_questionmark') => `${ICONS}/${name}.jpg`;
 const slug = (s: string) => s.toLowerCase().replace(/\s+/g, '');
-export const classIconUrl = (className: string) => `${ICONS}/classicon_${slug(className)}.jpg`;
+export const classIconUrl = (className: string) => iconUrl(`classicon_${slug(className)}`);
 // Race as shown under the name. The Skyborne races ("High Order Skyborne", ...) are too long for one
 // line, so their prefix is cut to its initial: "H Skyborne".
 export function raceLabel(race?: string | null): string {

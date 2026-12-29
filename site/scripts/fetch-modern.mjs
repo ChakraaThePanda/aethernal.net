@@ -65,9 +65,14 @@ async function getToken(region) {
 }
 
 function makeApi(token, region, namespace) {
-  return async (path, ns = namespace) => {
-    const url = `https://${region}.api.blizzard.com${path}?namespace=${ns}&locale=en_US`;
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  return async (path, ns = namespace, query = '') => {
+    const url = `https://${region}.api.blizzard.com${path}?namespace=${ns}&locale=en_US${query}`;
+    let res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    // Too many requests at once: Battle.net counts them per second, so wait for the next one.
+    for (let tries = 0; res.status === 429 && tries < 5; tries++) {
+      await new Promise((done) => setTimeout(done, 1000));
+      res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    }
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`${path}: ${res.status}`);
     return res.json();
@@ -193,6 +198,92 @@ function currentKeystoneSeason(api, dynamicNs) {
     })().catch((err) => (console.warn(`  keystone season: ${err.message}`), null)));
   }
   return seasonCache.get(dynamicNs);
+}
+
+// Picture of an item or gem. Cached per namespace, since characters share a lot of them.
+const iconCache = new Map();
+function itemIcon(api, staticNs, id) {
+  const key = `${staticNs} ${id}`;
+  if (!iconCache.has(key)) {
+    iconCache.set(key, api(`/data/wow/media/item/${id}`, staticNs)
+      .then((media) => media?.assets?.find((a) => a.key === 'icon')?.value ?? null)
+      .catch((err) => (console.warn(`  icon: ${err.message}`), null)));
+  }
+  return iconCache.get(key);
+}
+
+// An enchant's text without the game's own codes for colors and quality icons:
+// "Enchanted: Enchant Boots - Farstrider's Hunt |A:...|a" is "Enchant Boots - Farstrider's Hunt".
+const enchantText = (enchant) => (enchant?.display_string ?? '')
+  .replace(/\|A:.*?\|a|\|cn\w+:|\|c[0-9a-f]{8}|\|r/gi, '')
+  .replace(/^Enchanted:\s*/, '')
+  .trim();
+// As shown under the item: "Farstrider's Hunt".
+const enchantName = (text) => text.replace(/^Enchant [\w\s]+? - /, '') || null;
+
+// Enchanting scrolls with this name, as { full name: [ids, lowest quality first] }. The search matches
+// any of the words, so there can be several pages of other items.
+async function findScrolls(api, staticNs, name) {
+  const scrolls = {};
+  for (let page = 1, pages = 1; page <= pages; page++) {
+    const found = await api('/data/wow/search/item', staticNs, `&orderby=id&_pageSize=1000&_page=${page}&name.en_US=${encodeURIComponent(name)}`);
+    pages = Math.min(found?.pageCount ?? 1, 10);
+    for (const { data } of found?.results ?? []) {
+      const full = data.name.en_US;
+      if (full.startsWith('Enchant ') && full.endsWith(` - ${name}`)) (scrolls[full] ??= []).push(data.id);
+    }
+  }
+  for (const ids of Object.values(scrolls)) ids.sort((a, b) => a - b);
+  return scrolls;
+}
+
+// What puts an enchant on, for its tooltip: "item=244641" or "spell=13501" on Wowhead. Forever names
+// enchanting scrolls that only exist on its test realm, so those become the enchanter's spell. Newer
+// enchants don't say what it is, so their scroll is looked up by name: there's one per quality, and the
+// text says which. Null when there's no name to look for ("+315 Haste") or no telling which one it is.
+const enchantCache = new Map();
+const cachedEnchant = (key, find) => {
+  if (!enchantCache.has(key)) enchantCache.set(key, find().catch((err) => (console.warn(`  enchant: ${err.message}`), null)));
+  return enchantCache.get(key);
+};
+async function enchantLink(api, staticNs, enchant) {
+  const source = enchant?.source_item;
+  if (source?.id) {
+    if (!staticNs.includes('forever') || !source.name?.startsWith('Enchant ')) return `item=${source.id}`;
+    const scroll = await cachedEnchant(`${staticNs} ${source.id}`, () => api(`/data/wow/item/${source.id}`, staticNs));
+    const spell = scroll?.preview_item?.spells?.[0]?.spell?.id;
+    return spell ? `spell=${spell}` : null;
+  }
+  const text = enchantText(enchant), name = enchantName(text);
+  if (!name || /^\+?\d/.test(name)) return null;
+  const scrolls = await cachedEnchant(`${staticNs} ${name}`, () => findScrolls(api, staticNs, name)) ?? {};
+  const all = Object.values(scrolls);
+  const ids = scrolls[text] ?? (all.length === 1 ? all[0] : []);
+  const quality = Number(/Quality-(?:\d+-)?Tier(\d)/.exec(enchant.display_string)?.[1] ?? 1);
+  return ids[quality - 1] ? `item=${ids[quality - 1]}` : null;
+}
+
+async function buildItem(api, staticNs, item) {
+  const enchant = item.enchantments?.find((e) => e.enchantment_slot?.type === 'PERMANENT');
+  const [icon, enchantedWith, ...gems] = await Promise.all([
+    itemIcon(api, staticNs, item.item.id),
+    enchantLink(api, staticNs, enchant),
+    ...(item.sockets ?? []).map(async (s) => (s.item?.id ? { id: s.item.id, name: s.item.name, icon: await itemIcon(api, staticNs, s.item.id) } : null)),
+  ]);
+  return {
+    slot: item.slot.name,
+    name: item.name,
+    id: item.item.id,
+    icon,
+    quality: item.quality.type,
+    itemLevel: item.level?.value ?? null,
+    // What Wowhead needs to show the item as worn (upgrades, Timewalking scaling, enchant, gems).
+    bonus: item.bonus_list ?? [],
+    enchant: enchant?.enchantment_id ?? null,
+    enchantName: enchantName(enchantText(enchant)),
+    enchantLink: enchantedWith,
+    gems, // null for an empty socket
+  };
 }
 
 // Primary professions, then secondary ones (Cooking, Fishing, ...). Modern splits each profession
@@ -343,17 +434,7 @@ async function fetchCharacter(api, c) {
     maxLevel: tier?.maxLevel ?? null,
     mythicPlus: buildMythicPlus(keystone, season, currentSeason),
     raids: buildRaids(tier, raids),
-    equipment: (equipment?.equipped_items ?? []).map((item) => ({
-      slot: item.slot.name,
-      name: item.name,
-      id: item.item.id,
-      quality: item.quality.type,
-      itemLevel: item.level?.value ?? null,
-      // What Wowhead needs to show the item as worn (upgrades, Timewalking scaling, enchant, gems).
-      bonus: item.bonus_list ?? [],
-      enchant: item.enchantments?.find((e) => e.enchantment_slot?.type === 'PERMANENT')?.enchantment_id ?? null,
-      gems: (item.sockets ?? []).map((s) => s.item?.id).filter(Boolean),
-    })),
+    equipment: await Promise.all((equipment?.equipped_items ?? []).map((item) => buildItem(api, staticNs, item))),
     professions: buildProfessions(professions),
     profileUrl: armoryUrl(c),
   };

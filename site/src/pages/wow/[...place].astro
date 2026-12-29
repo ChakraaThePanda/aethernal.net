@@ -40,7 +40,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
 </Base>
 
 <script>
-  import { cardDate, classColor, classIconUrl, cooldownLabel, groupTotals, keyedGroups, moneyParts, nameSlug as slug, placeUrl, playedLabel, qualityVar, raceLabel, rulesetLabel } from '../../lib/wow';
+  import { cardDate, classColor, classIconUrl, cooldownLabel, groupTotals, iconUrl, keyedGroups, moneyParts, nameSlug as slug, placeUrl, playedLabel, qualityVar, raceLabel, rulesetLabel } from '../../lib/wow';
 
   // The Battle.net characters come with the page; everything on screen is drawn from them here.
   const all: any[] = JSON.parse(document.getElementById('data')!.textContent!);
@@ -84,6 +84,8 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   const RIGHT = ['Hands', 'Waist', 'Legs', 'Feet', 'Ring 1', 'Ring 2', 'Trinket 1', 'Trinket 2'];
   const WOWHEAD: Record<string, string> = { forever: 'forever/', aethernal: 'wotlk/' };
   const wowhead = (path: string) => `https://www.wowhead.com/${WOWHEAD[game] ?? ''}${path}`;
+  const NO_ICON = ' data-wh-iconize-link="false"'; // for links that have a picture already
+  const gem = (g: any) => (g ? `<a class="gem" href="${wowhead(`item=${Number(g.id)}`)}" target="_blank" rel="noopener"${NO_ICON} aria-label="${esc(g.name)}"><img src="${esc(g.icon ?? iconUrl())}" alt=""></a>` : '<span class="gem" title="Empty Socket"></span>');
   // The link tells Wowhead how the item is worn (upgrades, enchant, gems), for its tooltip.
   const item = (c: any, i: any) => {
     const p = new URLSearchParams();
@@ -91,9 +93,15 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     if (i.itemLevel > 1) p.set('ilvl', i.itemLevel);
     if (c.level) p.set('lvl', c.level);
     if (i.enchant) p.set('ench', i.enchant);
-    if (i.gems?.length) p.set('gems', i.gems.join(':'));
+    const gems = i.gems ?? [];
+    if (gems.some(Boolean)) p.set('gems', gems.filter(Boolean).map((g: any) => g.id).join(':'));
     const q = p.toString().replaceAll('%3A', ':');
-    return `<li><span>${esc(i.slot)}${i.itemLevel ? ` <b>${i.itemLevel}</b>` : ''}</span><a href="${wowhead(`item=${Number(i.id)}?${q}`)}" data-wowhead="${q}" target="_blank" rel="noopener" style="color:${qualityVar(i.quality)}">${esc(i.name)}</a></li>`;
+    // The picture and the name are one link, so its tooltip stays while moving between them. Without a picture, Wowhead adds its small one to the name.
+    const link = `href="${wowhead(`item=${Number(i.id)}?${q}`)}" data-wowhead="${q}" target="_blank" rel="noopener"`;
+    // An enchant shows what put it on, or else the piece itself, which lists it too.
+    const enchLink = i.enchantLink ? `href="${wowhead(esc(i.enchantLink))}" target="_blank" rel="noopener"` : link;
+    const info = (i.itemLevel > 1 ? `<b>${i.itemLevel}</b>` : '') + gems.map(gem).join('') + (i.enchantName ? `<a class="ench" ${enchLink}${NO_ICON}>${esc(i.enchantName)}</a>` : '');
+    return `<li style="--q:${qualityVar(i.quality)}"><a class="item" ${link}${i.icon ? NO_ICON : ''}>${i.icon ? `<img class="pic" src="${esc(i.icon)}" alt="">` : ''}<span class="iname">${esc(i.name)}</span></a>${info ? `<p>${info}</p>` : ''}</li>`;
   };
   const gear = (c: any, slots: string[]) => slots.map((s) => c.equipment?.find((i: any) => i.slot === s)).filter(Boolean).map((i) => item(c, i)).join('');
 
@@ -120,7 +128,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   const professions = (c: any) => {
     const list = c.professions ?? [];
     const row = (cls: string, ps: any[]) => ps.length ? `<div class="profs ${cls}" style="--n:${cls === 'pri' ? 2 : ps.length}">${ps.map((p) => `<div class="prof">
-      <img src="https://wow.zamimg.com/images/wow/icons/large/${PROF_ICONS[p.name] ?? 'inv_misc_questionmark'}.jpg" alt=""><div><p><span>${esc(p.name)}</span><span>${p.skill}${p.max ? `<small> / ${p.max}</small>` : ''}</span></p>${p.max ? `<i class="bar"><i style="background-image:url(${profBar(p.name)});clip-path:inset(0 ${Math.max(0, 100 - 100 * p.skill / p.max)}% 0 0)"></i></i>` : ''}</div></div>`).join('')}</div>` : '';
+      <img src="${iconUrl(PROF_ICONS[p.name])}" alt=""><div><p><span>${esc(p.name)}</span><span>${p.skill}${p.max ? `<small> / ${p.max}</small>` : ''}</span></p>${p.max ? `<i class="bar"><i style="background-image:url(${profBar(p.name)});clip-path:inset(0 ${Math.max(0, 100 - 100 * p.skill / p.max)}% 0 0)"></i></i>` : ''}</div></div>`).join('')}</div>` : '';
     return list.length ? `<section class="professions ${folded('Professions')}">${fold('Professions')}<h3>Professions</h3>${row('pri', list.filter((p: any) => !p.secondary))}${row('sec', list.filter((p: any) => p.secondary))}</section>` : '';
   };
   const panels = (c: any) => {
@@ -227,7 +235,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
 
   // Names shrink to fit their spot rather than being cut off, down to 10px.
   const fit = () => {
-    const els = [...document.querySelectorAll<HTMLElement>('.people span, .people small, .nm, .pick .cl, .cdg h4 a, .cdc, .stage h2, .stage header p, .gear a, .prof p, .panels td:first-child')];
+    const els = [...document.querySelectorAll<HTMLElement>('.people span, .people small, .nm, .pick .cl, .cdg h4 a, .cdc, .stage h2, .stage header p, .iname, .ench, .prof p, .panels td:first-child')];
     els.forEach((el) => { el.style.fontSize = ''; });
     for (let pass = 0; pass < 3; pass++) {
       const over = els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => [el, Math.max(10, Math.floor(parseFloat(getComputedStyle(el).fontSize) * el.clientWidth / el.scrollWidth * 2) / 2)] as const);
@@ -475,7 +483,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   /* Wowhead's icons have an invisible 3px edge: it goes past the text above and below, so the icon itself
      lines up with them, and the same space goes between the icon and the name. */
   .wow .iconsmall { margin-right: 3px; }
-  .cdg h4 a, .gear:not(.weapons) a { margin-left: -3px; }
+  .cdg h4 a { margin-left: -3px; }
   .own-cds table { width: calc(100% + 3px); margin-left: -3px; }
 
   /* Cooldowns. The whole line opens the character. */
@@ -522,13 +530,28 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   .noart { position: absolute; z-index: 1; left: 50%; top: 180px; transform: translateX(-50%); }
   .noart img { width: 128px; height: 128px; border-radius: 14px; border: 3px solid var(--class); }
   .gear { list-style: none; margin: 0; padding: 0; position: relative; z-index: 2; min-height: 440px; --edge: rgba(0, 0, 0, 0.8); text-shadow: 1px 0 1px var(--edge), -1px 0 1px var(--edge), 0 1px 1px var(--edge), 0 -1px 1px var(--edge), 0 0 6px rgba(0, 0, 0, 0.6); }
-  .gear li { height: 46px; margin-bottom: 8px; line-height: 1.35; white-space: nowrap; }
-  .gear a { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 0.86rem; font-weight: 500; text-decoration: none; }
-  .gear a:hover { text-decoration: underline; }
-  .gear li span { font-size: 0.75rem; color: var(--muted); }
-  .gear b { color: var(--text); margin-left: 4px; }
+  /* Each piece: its picture, then its name over its item level, gems and enchant. */
+  .gear { --pic: 38px; --gap: 8px; --line: 1rem; }
+  /* The link covers the whole piece, and the second line lies over it: only gems and enchants there are links of their own. */
+  .gear li { display: grid; grid-template-columns: minmax(0, auto); align-items: center; justify-items: start; height: 46px; margin-bottom: 8px; white-space: nowrap; }
+  .item, .gear p { grid-area: 1 / 1; display: flex; align-items: center; max-width: 100%; }
+  .item { gap: var(--gap); color: var(--q); font-size: 0.86rem; font-weight: 500; text-decoration: none; }
+  .pic { flex: none; width: var(--pic); height: var(--pic); border: 1px solid var(--q); border-radius: 5px; }
+  .gem img { width: 100%; height: 100%; }
+  .iname { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.2rem; }
+  .item:not(:last-child) .iname { margin-bottom: var(--line); }
+  .item:hover .iname, .ench:hover { text-decoration: underline; }
+  .gear p { gap: 3px; margin: 0; padding: 1.2rem 0 0 calc(var(--pic) + var(--gap)); font-size: 0.75rem; line-height: var(--line); pointer-events: none; }
+  .gear li:not(:has(.pic)) p { padding-inline: 0; }
+  .gear p > * { pointer-events: auto; }
+  .gear p > b { pointer-events: none; }
+  .gear b { flex: none; color: var(--text); }
+  .gem { flex: none; width: 15px; height: 15px; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 3px; overflow: hidden; }
+  span.gem { border: 1px dashed rgba(255, 255, 255, 0.6); background: rgba(0, 0, 0, 0.4); }
+  .ench { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #b9c7d6; text-decoration: none; }
+  .gear b + *, .gem + .ench { margin-left: 3px; }
   .gear.right { grid-column: 3; text-align: right; }
-  .gear.weapons { grid-column: 1 / -1; min-height: 0; display: flex; justify-content: center; gap: 36px; padding-top: 24px; text-align: center; }
+  .gear.weapons { grid-column: 1 / -1; min-height: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 36px; padding-top: 24px; }
   .weapons li { margin: 0; min-width: 0; }
 
   .professions, .panels { border-top: 1px solid var(--border); background: var(--panel); }
@@ -570,7 +593,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     .select:has(.tracked) .stage :is(header, .doll, .professions, .panels section) { padding-inline: 18px; }
     .select:has(.tracked) .doll { grid-template-columns: 238px minmax(0, 1fr) 238px; }
     .select:has(.tracked) .stage header { gap: 16px; }
-    .select:has(.tracked) .gear a { font-size: 0.8rem; }
+    .select:has(.tracked) .iname { font-size: 0.8rem; }
     .wow .cdc { font-size: 0.75rem; }
     .cdt { font-size: 0.78rem; }
   }
@@ -595,10 +618,17 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     .panels .own-cds, .panels:not(:has(section:not(.own-cds))) { display: none; }
     /* Where the gear columns are narrow, long names may reach a little over the art. */
     .doll { --over: 0px; }
-    .gear:not(.weapons, .right) a { margin-right: calc(-1 * var(--over)); }
-    .gear.right:not(.weapons) a { margin-left: calc(-3px - var(--over)); }
+    .gear:not(.weapons, .right) li { margin-right: calc(-1 * var(--over)); }
+    .gear.right li { margin-left: calc(-1 * var(--over)); }
+    /* The right side is mirrored: pictures against the edge. */
+    .gear.right li { justify-items: end; }
+    .gear.right :is(.item, p) { flex-direction: row-reverse; }
+    .gear.right p { padding-inline: 0 calc(var(--pic) + var(--gap)); }
+    .gear.right b + *, .gear.right .gem + .ench { margin: 0 3px 0 0; }
+    /* Four weapons don't fit on one row. */
+    .weapons:has(li:nth-child(4)) { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); }
   }
-  @media (min-width: 960px) and (max-width: 1239px) { .doll { --over: 36px; } }
+  @media (min-width: 960px) and (max-width: 1239px) { .doll { --over: 42px; } .gear { --pic: 32px; --gap: 6px; } }
   @media (min-width: 1240px) { .select:has(.tracked) .doll { --over: 36px; } }
 
   /* Phones and small tablets: the list first, and picking a character opens it in the list's place. */
@@ -637,19 +667,18 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     .doll .art::after { top: 324px; left: 20%; right: 20%; }
     .gear, .gear.right { min-height: 0; text-align: left; }
     .gear.weapons { display: block; padding: 0; text-align: left; }
-    .gear li { display: flex; align-items: baseline; height: auto; margin: 0; padding: 5px 0; }
-    .gear li span { flex: 0 0 86px; }
-    .gear a { min-width: 0; }
+    .gear li, .weapons li { height: auto; margin: 0; padding: 6px 0; }
     .profs { grid-template-columns: minmax(0, 1fr); }
   }
   @media (max-width: 480px) {
     .head h1 { font-size: 1.1rem; }
     .games button { padding: 11px 10px; font-size: 0.82rem; }
     .stage header { align-items: stretch; }
-    .gear li { display: block; }
+    .gear { --pic: 34px; }
   }
   /* The smallest phones, down to 320px. */
   @media (max-width: 380px) {
+    .gear { --pic: 30px; --gap: 6px; }
     .head { gap: 8px; }
     .head h1 { font-size: 1rem; }
     .games button { padding-inline: 8px; font-size: 0.78rem; }
