@@ -7,13 +7,15 @@
 // The character list is parsed out of characters.ts rather than imported, so this runs on plain
 // Node without a TypeScript loader.
 
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { measureRender } from './render-figure.mjs';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { prepareRender } from './render-figure.mjs';
 import { loadPlayed } from './played.mjs';
 
 const ROOT = new URL('..', import.meta.url);
 const OUT_DIR = new URL('src/data/generated/', ROOT);
 const OUT_FILE = new URL('modern.json', OUT_DIR);
+const RENDER_DIR = new URL('public/renders/', ROOT); // the lighter copies of the character renders
 
 const { BLIZZARD_CLIENT_ID: clientId, BLIZZARD_CLIENT_SECRET: clientSecret } = process.env;
 if (!clientId || !clientSecret) {
@@ -271,6 +273,16 @@ function guildUrl(c, guild) {
   return realm ? `https://worldofwarcraft.blizzard.com/en-${c.region}/guild/${c.region}/${realm}/${slug}` : null;
 }
 
+// The render as the page shows it: { figure, render }, with our lighter copy when it could be made. The
+// file is named after its content, so browsers keep it until the character looks different.
+async function renderFor(url) {
+  const art = await prepareRender(url);
+  if (!art) return null;
+  const file = `${createHash('sha256').update(art.webp).digest('hex').slice(0, 16)}.webp`;
+  await writeFile(new URL(file, RENDER_DIR), art.webp);
+  return { figure: art.figure, render: `/renders/${file}` };
+}
+
 async function fetchCharacter(api, c) {
   const base = `/profile/wow/character/${c.realm ? `${c.realm}/` : ''}${characterSlug(c.name)}`;
   const profile = await api(base);
@@ -302,9 +314,9 @@ async function fetchCharacter(api, c) {
   const season = seasonId ? await settle(api(`${base}/mythic-keystone-profile/season/${seasonId}`)) : null;
   const asset = (key) => media?.assets?.find((a) => a.key === key)?.value ?? null;
   // SD models only exist on Forever; anywhere else (or if it's missing) the HD one is used.
-  const render = (c.sd && asset('main-sd-raw')) || asset('main-raw') || asset('main');
+  const original = (c.sd && asset('main-sd-raw')) || asset('main-raw') || asset('main');
   const avatar = (c.sd && asset('avatar-sd')) || asset('avatar');
-  const figure = await settle(measureRender(render));
+  const art = await settle(renderFor(original));
 
   return {
     // Forever splits the name: name is the first name, surname the last.
@@ -325,8 +337,9 @@ async function fetchCharacter(api, c) {
     lastLogin: profile.last_login_timestamp ?? null,
     played: findPlayed(c, profile),
     avatar,
-    render,
-    figure, // where the character stands in the render, for the card (see render-figure.mjs)
+    render: art?.render ?? original,
+    original, // for pages opened before a later deploy replaced our copy
+    figure: art?.figure ?? null, // where the character stands in the render (see render-figure.mjs)
     maxLevel: tier?.maxLevel ?? null,
     mythicPlus: buildMythicPlus(keystone, season, currentSeason),
     raids: buildRaids(tier, raids),
@@ -345,6 +358,9 @@ async function fetchCharacter(api, c) {
     profileUrl: armoryUrl(c),
   };
 }
+
+await rm(RENDER_DIR, { recursive: true, force: true });
+await mkdir(RENDER_DIR, { recursive: true });
 
 const characters = loadCharacterList();
 const tokens = {};

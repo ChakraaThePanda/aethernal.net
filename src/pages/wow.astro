@@ -1,449 +1,630 @@
 ---
+// Our WoW characters, laid out like the game's character select screen: pick a game, a person, then one
+// of their characters. Links name them, e.g. /wow/#forever+will or /wow/#forever+will+selven-ski.
 import Base from '../layouts/Base.astro';
-import Roster from '../components/Roster.astro';
-import { AETHERNAL_ENABLED, aethernalApi, blizzardCharacters, CURRENT_EXPANSION } from '../data/characters';
+import { AETHERNAL_ENABLED, aethernalApi, CURRENT_EXPANSION } from '../data/characters';
 import { loadModern } from '../lib/modern';
 
-// Battle.net characters split by game, then grouped by person (Pat & Mimi open, friends closed).
-// The Forever tab only shows once a character has game: 'forever' in characters.ts.
-const fetched = loadModern()?.characters;
-const modern = fetched?.filter((c) => (c.game ?? 'modern') === 'modern');
-// Failed Forever lookups are hidden rather than shown as error cards: a character only shows up on
-// the API once it has logged in at level 10+, so until then the section shows a one-line note.
-const forever = (fetched ?? []).filter((c) => c.game === 'forever' && !c.error);
-const foreverListed = blizzardCharacters.filter((c) => c.game === 'forever');
-// The first tab is the one shown on load (and when the URL names none).
-const firstTab = foreverListed.length > 0 ? 'Forever' : CURRENT_EXPANSION;
+// Failed lookups are left out: a character only shows up on Battle.net once it has logged in at level 10+.
+const data = JSON.stringify((loadModern()?.characters ?? []).filter((c) => !c.error)).replace(/</g, '\\u003c');
+const games = AETHERNAL_ENABLED ? `Forever, ${CURRENT_EXPANSION} and the Aethernal server` : `Forever and ${CURRENT_EXPANSION}`;
 ---
-<Base title="WoW Characters" description={AETHERNAL_ENABLED
-  ? `Live World of Warcraft character profiles for Pat, Mimi and friends on Forever, ${CURRENT_EXPANSION} and the Aethernal server.`
-  : `Live World of Warcraft character profiles for Pat, Mimi and friends on Forever and ${CURRENT_EXPANSION}.`}>
-  <h1>WoW Characters</h1>
-  <div class="intro">
-    <p class="lead">{AETHERNAL_ENABLED ? `Our characters on Forever, ${CURRENT_EXPANSION} and Aethernal.` : `Our characters on Forever and ${CURRENT_EXPANSION}.`}</p>
-    <div class="views" role="group" aria-label="View">
-      <button type="button" data-view="cards" aria-pressed="true" title="Cards">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h5v12H2zM9 2h5v12H9z" /></svg><span>Cards</span>
-      </button>
-      <button type="button" data-view="compact" aria-pressed="false" title="Compact">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h12v3H2zM2 6.5h12v3H2zM2 11h12v3H2z" /></svg><span>Compact</span>
-      </button>
-    </div>
-  </div>
-
-  <div class="tabs" role="tablist" aria-label="Game">
-    {foreverListed.length > 0 && <button type="button" role="tab" class="tab" data-tab="Forever" aria-selected={String(firstTab === 'Forever')}>Forever <span class="n">{forever.length || ''}</span></button>}
-    <button type="button" role="tab" class="tab" data-tab={CURRENT_EXPANSION} aria-selected={String(firstTab === CURRENT_EXPANSION)}>{CURRENT_EXPANSION} <span class="n">{modern?.length || ''}</span></button>
-    {AETHERNAL_ENABLED && <button type="button" role="tab" class="tab" data-tab="Aethernal" aria-selected="false"><span id="realm-dot" class="realm-dot" hidden></span>Aethernal <span class="n" id="aethernal-count"></span></button>}
-  </div>
-
-  {foreverListed.length > 0 && (
-    <section data-section="Forever" hidden={firstTab !== 'Forever'}>
-      {forever.length ? <Roster chars={forever} /> : (
-        <p class="panel empty muted">Forever profiles appear here once they're on Battle.net.</p>
-      )}
-    </section>
-  )}
-
-  <section data-section={CURRENT_EXPANSION} hidden={firstTab !== CURRENT_EXPANSION}>
-    {modern ? <Roster chars={modern} /> : (
-      <p class="panel empty muted">{CURRENT_EXPANSION} profiles appear here after the next deploy fetches them from Battle.net.</p>
-    )}
-  </section>
-
-  {AETHERNAL_ENABLED && (
-    <section data-section="Aethernal" hidden>
-      <div id="aethernal" data-api={aethernalApi}>
-        <p class="panel empty muted">Contacting the realm…</p>
+<Base wide title="WoW Characters" description={`Live World of Warcraft character profiles for Pat, Mimi and friends on ${games}.`}>
+  <div class="wow">
+    <div class="head">
+      <h1>WoW Characters</h1>
+      <div class="games" role="group" aria-label="Game">
+        <button type="button" data-game="forever">Forever</button>
+        <button type="button" data-game={CURRENT_EXPANSION.toLowerCase()}>{CURRENT_EXPANSION}</button>
+        {AETHERNAL_ENABLED && <button type="button" data-game="aethernal" data-api={aethernalApi}><span class="realm-dot" hidden></span>Aethernal</button>}
       </div>
-    </section>
-  )}
-
-  <script is:inline slot="head">
-    // The view picked last time, set before the page draws so it doesn't flash the other one.
-    try { document.documentElement.classList.toggle('compact', localStorage.getItem('wow-view') === 'compact'); } catch {}
-    const whTooltips = { colorLinks: false, iconizeLinks: true, renameLinks: false, iconSize: 'small' };
-  </script>
+    </div>
+    <div class="people" role="group" aria-label="Person"></div>
+    <div id="view"></div>
+    <noscript><p class="panel empty muted">Turn on JavaScript to see the characters.</p></noscript>
+  </div>
+  <script type="application/json" id="data" set:html={data} />
+  <script is:inline slot="head">const whTooltips = { colorLinks: false, iconizeLinks: true, renameLinks: false, iconSize: 'small' };</script>
   <script is:inline slot="head" src="https://wow.zamimg.com/js/tooltips.js" defer></script>
 </Base>
 
 <script>
-  import { CLASS_COLORS, groupByOwner, classIconUrl, raceIconUrl, raceLabel, sortEquipment, lastSeenLabel, cardDate, playedLabel, ownerUrl } from '../lib/wow';
-  import { fitNames, holdButtons } from '../lib/cards';
+  import { cardDate, classColor, classIconUrl, cooldownLabel, groupByOwner, groupTotals, moneyParts, playedLabel, qualityVar, raceLabel, rulesetLabel } from '../lib/wow';
 
-  // Game tabs. The tab is kept in the URL hash (the first tab is left out), and a person's name in
-  // the hash opens their box and scrolls to it: /wow#midnight, /wow#will, /wow#midnight+will.
-  const tabs = [...document.querySelectorAll<HTMLElement>('[data-tab]')];
-  const showTab = (name: string) => {
-    for (const t of tabs) t.setAttribute('aria-selected', String(t.dataset.tab === name));
-    document.querySelectorAll<HTMLElement>('[data-section]').forEach((s) => { s.hidden = s.dataset.section !== name; });
+  // The Battle.net characters come with the page; everything on screen is drawn from them here.
+  const all: any[] = JSON.parse(document.getElementById('data')!.textContent!);
+  const games = [...document.querySelectorAll<HTMLElement>('[data-game]')];
+  const live = games.find((b) => b.dataset.game === 'aethernal'); // only while the server is switched on
+  const view = document.getElementById('view')!;
+  const peopleBar = document.querySelector<HTMLElement>('.people')!;
+  // Characters are drawn at closer heights than their races really have, so small ones fill the
+  // space while Tauren stay the biggest. 0.595 is the shared height, 0.6 how far they move towards it.
+  const scale = (f: any) => ((0.595 / f.height) ** 0.6).toFixed(3);
+  // Browsers can block storage: then nothing is remembered, but the page still works.
+  const load = (store: () => Storage, key: string) => { try { return JSON.parse(store().getItem(key) ?? 'null'); } catch { return null; } };
+  const save = (store: () => Storage, key: string, value: unknown) => { try { store().setItem(key, JSON.stringify(value)); } catch { /* only for this visit */ } };
+  const local = () => localStorage, session = () => sessionStorage;
+  // Mythic+ and raids only mean something at the level cap.
+  const atCap = (c: any) => !c.maxLevel || c.level >= c.maxLevel;
+  const esc = (s: any) => String(s ?? '').replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+  const slug = (s: string) => s.toLowerCase().replace(/\s+/g, '-');
+  const FIG = { top: 0.21, height: 0.6, centerX: 0.5 }; // where characters usually stand in their picture
+
+  const day = (t: number) => Date.parse(new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Toronto' }));
+  const ago = (t: number) => {
+    const d = Math.round((day(Date.now()) - day(t)) / 86400000);
+    return d <= 0 ? 'Today' : d === 1 ? 'Yesterday' : d < 60 ? `${d} days ago` : d < 700 ? `${Math.round(d / 30)} months ago` : `${Math.round(d / 365)} years ago`;
   };
-  const fromHash = () => {
-    const parts = decodeURIComponent(location.hash.slice(1)).toLowerCase().split(/[+&,/]/).filter(Boolean);
-    const tab = tabs.find((t) => parts.includes(t.dataset.tab!.toLowerCase())) ?? tabs[0];
-    showTab(tab.dataset.tab!);
-    const section = document.querySelector(`[data-section="${tab.dataset.tab}"]`)!;
-    const people = [...section.querySelectorAll<HTMLDetailsElement>('.person')]
-      .filter((p) => parts.includes(p.dataset.owner!.toLowerCase()));
-    people.forEach((p) => { p.open = true; });
-    people[0]?.scrollIntoView({ block: 'start' });
-  };
-  for (const t of tabs) t.addEventListener('click', () => {
-    if (t.getAttribute('aria-selected') === 'true') return;
-    showTab(t.dataset.tab!);
-    history.pushState(null, '', t === tabs[0] ? location.pathname + location.search : `#${t.dataset.tab!.toLowerCase()}`);
-  });
-  window.addEventListener('popstate', fromHash);
-  fromHash();
+  // From 1,000 gold up, silver and copper are left out. `n` = 1 is for tight spots: millions are shortened too.
+  const short = (g: number) => (g >= 1e6 ? `${(Math.floor(g / 1e5) / 10).toLocaleString('en-US')}M` : g.toLocaleString('en-US'));
+  const coins = (copper: number, n = 3) => moneyParts(copper).slice(0, copper >= 1e7 ? 1 : n)
+    .map((p) => `${n === 1 ? short(p.amount) : p.text}<img class="coin" src="${p.icon}" alt="${p.coin}">`).join(' ');
 
-  // Cards or Compact, for the whole page, remembered for the next visit. In Compact, each character
-  // is a tile that opens its card.
-  const views = [...document.querySelectorAll<HTMLElement>('[data-view]')];
-  const markView = () => {
-    const view = document.documentElement.classList.contains('compact') ? 'compact' : 'cards';
-    for (const b of views) b.setAttribute('aria-pressed', String(b.dataset.view === view));
-  };
-  for (const b of views) b.addEventListener('click', () => {
-    document.documentElement.classList.toggle('compact', b.dataset.view === 'compact');
-    markView();
-    try { localStorage.setItem('wow-view', b.dataset.view!); } catch { /* storage blocked: only for this visit */ }
-  });
-  markView();
-  document.addEventListener('click', (e) => {
-    const tile = (e.target as Element).closest?.('.tile');
-    tile?.setAttribute('aria-expanded', String(tile.getAttribute('aria-expanded') !== 'true'));
-  });
-
-  // The link button in a person's header copies a link to their box. It always names the tab, so
-  // links keep working if another tab becomes the first one. A check shows briefly once copied.
-  document.addEventListener('click', async (e) => {
-    const button = (e.target as Element).closest?.<HTMLElement>('.copy-link');
-    if (!button) return;
-    e.preventDefault(); // don't open or close the box
-    const tab = button.closest<HTMLElement>('[data-section]')!.dataset.section!;
-    const owner = button.closest<HTMLElement>('.person')!.dataset.owner!;
-    try {
-      await navigator.clipboard.writeText(location.origin + ownerUrl(tab, owner));
-    } catch {
-      button.title = "Couldn't Copy";
-      return;
-    }
-    button.classList.add('copied');
-    button.title = 'Copied';
-    setTimeout(() => { button.classList.remove('copied'); button.title = 'Copy Link'; }, 1500);
-  });
-
-  // Class icons in a person's header: as many whole ones as fit, highest level first, then a "+N" for
-  // the rest. Refitted when the space changes (phone rotated, tab shown).
-  const ICON = 22;
-  const fitIcons = (box: HTMLElement) => {
-    if (!box.clientWidth) return; // hidden tab
-    const icons = [...box.querySelectorAll('img')];
-    const gap = parseFloat(getComputedStyle(box).columnGap);
-    const step = ICON + gap;
-    const fits = icons.length * step - gap <= box.clientWidth;
-    const shown = fits ? icons.length : Math.max(0, Math.floor((box.clientWidth - ICON) / step));
-    icons.forEach((img, i) => { img.hidden = i >= shown; });
-    box.querySelector('.extra')?.remove();
-    if (fits) return;
-    const extra = document.createElement('span');
-    extra.className = 'extra';
-    extra.textContent = `+${icons.length - shown}`;
-    extra.title = icons.slice(shown).map((img) => img.title).join('\n');
-    box.append(extra);
-  };
-  const iconObserver = new ResizeObserver((entries) => entries.forEach((e) => fitIcons(e.target as HTMLElement)));
-  const watchIcons = () => {
-    iconObserver.disconnect();
-    document.querySelectorAll('.person .icons').forEach((box) => iconObserver.observe(box));
-  };
-  watchIcons();
-
-  // Aethernal: fetched live from the account panel's public API.
-  const root = document.getElementById('aethernal');
-  const realmDot = document.getElementById('realm-dot');
-
-  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
-  // AzerothCore has no character renders, so the portrait is Wowhead's class icon with a small
-  // race/gender icon in the corner.
-  const classIcon = (c) => classIconUrl(c.className);
-  const raceIcon = (c) => raceIconUrl(c.race, c.gender);
-  // Names and guilds open in the armory on the account panel (same tab, like the menu's Server link).
-  const ARMORY = 'https://wow.aethernal.net/armory';
-  const armoryLink = (path, name, text) =>
-    `<a href="${ARMORY}/${path}/${encodeURIComponent(name)}" data-same-tab>${text}</a>`;
-
-  // Same layout as the Forever/Modern cards (ModernCharacter.astro), minus the render, which the
-  // server doesn't have: those cards just get the class-coloured glow.
-  function card(c) {
-    const color = CLASS_COLORS[c.className] || 'var(--text)';
-    const gear = sortEquipment(c.equipment || [])
-      .map((i) => `<li><span class="slot">${esc(i.slot)}</span>`
-        + `<a href="https://www.wowhead.com/wotlk/item=${i.entry}" target="_blank" rel="noopener" style="color: var(--q${Number(i.quality) || 0})">${esc(i.name)}</a>`
-        + `<span class="ilvl">${i.itemLevel ?? ''}</span></li>`)
-      .join('');
-    const professions = (c.professions || [])
-      .map((p) => `<tr><td>${esc(p.name)}${p.max ? `<div class="bar"><i style="width: ${Math.min(100, Math.round((100 * p.skill) / p.max))}%"></i></div>` : ''}</td>`
-        + `<td class="skill">${p.skill}${p.max ? `<span class="muted"> / ${p.max}</span>` : ''}</td></tr>`)
-      .join('');
-    const seen = c.online ? 'Online now'
-      : c.lastSeen ? lastSeenLabel(c.lastSeen) : '';
-    return `
-      <div class="entry" style="--class: ${color}">
-      <button type="button" class="tile" aria-expanded="false">
-        <img class="face" src="${classIcon(c)}" alt="" width="36" height="36" loading="lazy">
-        <span class="lines">
-          <span class="row">
-            <span class="name">${esc(c.name)}${c.hardcore ? '<span class="hardcore" title="Hardcore">HC</span>' : ''}</span>
-            ${c.online ? '<span class="info">Online now</span>' : c.lastSeen ? `<span class="info" title="Last seen">${cardDate(c.lastSeen)}</span>` : ''}
-          </span>
-          <span class="row"><span class="what">${c.level} ${c.spec ? `${esc(c.spec)} ` : ''}${esc(c.className)}</span></span>
-        </span>
-      </button>
-      <article class="char banner panel" style="--class: ${color}" data-name="${esc(c.name)}">
-        <div class="glow"></div><div class="shade"></div>
-        <div class="top">
-          <div class="pills">${c.hardcore ? '<span class="hardcore" title="Hardcore">HC</span>' : ''}</div>
-        </div>
-        <header>
-          <div class="portrait">
-            <img class="main" src="${classIcon(c)}" alt="${esc(c.className)}" width="60" height="60" loading="lazy">
-            <img class="race-icon" src="${raceIcon(c)}" alt="${esc(`${c.gender} ${c.race}`)}" width="24" height="24" loading="lazy">
-          </div>
-          <div class="ident">
-            <h3 class="cname">${armoryLink('character', c.name, esc(c.name))}<span class="dot ${c.online ? 'on' : ''}" title="${c.online ? 'Online' : 'Offline'}"></span></h3>
-            <div class="line">Level ${c.level} <span title="${esc(c.race)}">${esc(raceLabel(c.race))}</span></div>
-            <div class="line cls">${c.spec ? `${esc(c.spec)} ` : ''}${esc(c.className)}</div>
-            ${c.guild ? `<div class="line home">${armoryLink('guild', c.guild, `&lt;${esc(c.guild)}&gt;`)}</div>` : ''}
-            ${seen ? `<div class="line seen">${seen}</div>` : ''}
-            ${c.playedSeconds ? `<div class="line seen">Played ${playedLabel(c.playedSeconds)}</div>` : ''}
-          </div>
-        </header>
-        <div class="rest">
-          ${c.itemLevel ? `<div class="chips"><span class="chip">Item Level <b>${c.itemLevel}</b></span></div>` : ''}
-          ${gear || professions ? `<div class="sections">
-            ${gear ? '<button type="button" data-open="gear" aria-expanded="false">Gear</button>' : ''}
-            ${professions ? '<button type="button" data-open="profs" aria-expanded="false">Professions</button>' : ''}
-          </div>` : ''}
-          ${gear ? `<div class="drawer" data-drawer="gear" hidden><ul class="gear">${gear}</ul></div>` : ''}
-          ${professions ? `<div class="drawer" data-drawer="profs" hidden><table class="profs"><tbody>${professions}</tbody></table></div>` : ''}
-        </div>
-      </article>
-      </div>`;
-  }
-
-  // Same markup as Roster.astro: one box per person, Pat & Mimi's open, then friends' under a heading.
-  // `open(group, isCore)` says whether a box starts open, so open and closed boxes survive refreshes.
-  function roster(chars, open) {
-    const { core, friends } = groupByOwner(chars);
-    const box = (g) => `
-      <details class="person" data-owner="${esc(g.owner)}"${open(g, core.includes(g)) ? ' open' : ''}>
-        <summary>
-          <span class="chev" aria-hidden="true"></span>
-          <span class="who">${esc(g.owner)}</span>
-          <span class="n">${g.chars.length}</span>
-          <button type="button" class="copy-link" title="Copy Link" aria-label="Copy link to ${esc(g.owner)}'s characters"></button>
-          <span class="icons">${g.chars.map((c) => `<img src="${classIcon(c)}" alt="${esc(c.className)}" title="${esc(`${c.name} · Level ${c.level} ${c.className}`)}" width="22" height="22" loading="lazy">`).join('')}</span>
-        </summary>
-        <div class="chars">${g.chars.map(card).join('')}</div>
-      </details>`;
-    return core.map(box).join('')
-      + (friends.length ? '<h2 class="section-title friends-title">Friends</h2>' : '')
-      + friends.map(box).join('');
-  }
-
-  // The realm's status shows as a dot on the Aethernal tab (hover it for the player count).
-  const setDot = (online, text) => {
-    realmDot.hidden = false;
-    realmDot.className = `realm-dot ${online ? 'on' : 'off'}`;
-    realmDot.title = `Aethernal server: ${text}`;
-  };
-
-  let linkFollowed = false;
-  async function loadAethernal() {
-    try {
-      const res = await fetch(root.dataset.api);
-      if (!res.ok) throw new Error(res.status);
-      const data = await res.json();
-      setDot(data.realm.online, data.realm.online ? `Online · ${data.realm.playersOnline} playing` : 'Offline');
-      document.getElementById('aethernal-count').textContent = data.characters.length || '';
-      // The cards are rebuilt on every refresh; keep whichever boxes and drawers were open or closed.
-      const boxes = new Map([...root.querySelectorAll('.person')].map((d) => [d.dataset.owner, d.open]));
-      const wasOpen = [...root.querySelectorAll('[data-open][aria-expanded="true"]')]
-        .map((b) => [b.closest('.char').dataset.name, b.dataset.open]);
-      const tilesOpen = new Set([...root.querySelectorAll('.tile[aria-expanded="true"] + .char')].map((el) => el.dataset.name));
-      root.innerHTML = data.characters.length
-        ? roster(data.characters, (g, isCore) => boxes.get(g.owner) ?? isCore)
-        : '<p class="panel empty muted">No characters to show yet.</p>';
-      root.querySelectorAll('.tile + .char').forEach((el) => {
-        if (tilesOpen.has(el.dataset.name)) el.previousElementSibling.setAttribute('aria-expanded', 'true');
-      });
-      for (const [name, key] of wasOpen) {
-        const card = [...root.querySelectorAll('.char')].find((el) => el.dataset.name === name);
-        const button = card?.querySelector(`[data-open="${key}"]`);
-        if (!button) continue;
-        button.setAttribute('aria-expanded', 'true');
-        card.querySelector(`[data-drawer="${key}"]`).hidden = false;
-      }
-      // A direct link to someone's box here can only be followed once the boxes exist: on the first
-      // load, and never again, so a later refresh doesn't move the page.
-      if (!linkFollowed && !root.closest('[data-section]').hidden) fromHash();
-      linkFollowed = true;
-      holdButtons();
-      fitNames();
-      watchIcons();
-      window.$WowheadPower?.refreshLinks();
-    } catch {
-      setDot(false, 'Unreachable');
-      root.innerHTML = '<p class="panel empty muted">The Aethernal server is unreachable right now. It may be offline for maintenance.</p>';
-    }
-  }
-
-  // Refresh every minute, but only while the page is visible: background tabs don't poll the
-  // server, and coming back to the tab refreshes at once if the data is older than that.
-  const REFRESH_MS = 60_000;
-  let loadedAt = 0;
-  const refresh = () => {
-    loadedAt = Date.now();
-    loadAethernal();
-  };
-  // No Aethernal section while the server is switched off (AETHERNAL_ENABLED): nothing to poll.
-  if (root) {
-    refresh();
-    setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, REFRESH_MS);
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && Date.now() - loadedAt >= REFRESH_MS) refresh();
+  // What's open: a game, a person and one of their characters (by key; none = the first in the list).
+  let game = games[0].dataset.game!, owner = '', who = '';
+  let aethernal: any[] | null = null, unreachable = false; // fetched live, further down
+  const roster = () => (game === 'aethernal' ? (!unreachable && aethernal) || [] : all.filter((c) => (c.game === 'forever') === (game === 'forever')));
+  // A character is known by name in links; when one person has the same name twice, the realm is added.
+  const groups = () => {
+    const { core, friends } = groupByOwner(roster());
+    return [...core, ...friends].map(({ owner, chars }) => {
+      const seen = new Set<string>(), names = chars.map((c: any) => slug(c.name));
+      return { owner, chars: chars.map((c: any, i) => {
+        let key = names.indexOf(names[i]) === names.lastIndexOf(names[i]) ? names[i] : slug(`${c.name} ${c.realm ?? c.ruleset ?? ''}`.trim());
+        while (seen.has(key)) key += '-2';
+        seen.add(key);
+        return { ...c, key };
+      }) };
     });
+  };
+  // Characters Battle.net has no render for stand in as their class icon.
+  const noArt = (c: any) => `<span class="noart"><img src="${classIconUrl(c.className)}" alt="${esc(c.className)}"></span>`;
+  const face = (c: any) => c.avatar ?? classIconUrl(c.className);
+
+  // Gear in the same places as the game's character window.
+  const LEFT = ['Head', 'Neck', 'Shoulders', 'Back', 'Chest', 'Shirt', 'Tabard', 'Wrist'];
+  const RIGHT = ['Hands', 'Waist', 'Legs', 'Feet', 'Ring 1', 'Ring 2', 'Trinket 1', 'Trinket 2'];
+  const WOWHEAD: Record<string, string> = { forever: 'forever/', aethernal: 'wotlk/' };
+  const wowhead = (path: string) => `https://www.wowhead.com/${WOWHEAD[game] ?? ''}${path}`;
+  // The link tells Wowhead how the item is worn (upgrades, enchant, gems), for its tooltip.
+  const item = (c: any, i: any) => {
+    const p = new URLSearchParams();
+    if (i.bonus?.length) p.set('bonus', i.bonus.join(':'));
+    if (i.itemLevel > 1) p.set('ilvl', i.itemLevel);
+    if (c.level) p.set('lvl', c.level);
+    if (i.enchant) p.set('ench', i.enchant);
+    if (i.gems?.length) p.set('gems', i.gems.join(':'));
+    const q = p.toString().replaceAll('%3A', ':');
+    return `<li><span>${esc(i.slot)}${i.itemLevel ? ` <b>${i.itemLevel}</b>` : ''}</span><a href="${wowhead(`item=${Number(i.id)}?${q}`)}" data-wowhead="${q}" target="_blank" rel="noopener" style="color:${qualityVar(i.quality)}">${esc(i.name)}</a></li>`;
+  };
+  const gear = (c: any, slots: string[]) => slots.map((s) => c.equipment?.find((i: any) => i.slot === s)).filter(Boolean).map((i) => item(c, i)).join('');
+
+  // Linked to Wowhead, which adds the cooldown's icon and tooltip.
+  const cdLink = (d: any) => `<a href="${wowhead(`${esc(d.kind)}=${Number(d.id)}`)}" target="_blank" rel="noopener">${esc(d.name)}</a>`;
+  const PROF_ICONS: Record<string, string> = {
+    Alchemy: 'trade_alchemy', Blacksmithing: 'trade_blacksmithing', Enchanting: 'trade_engraving', Engineering: 'trade_engineering', Herbalism: 'trade_herbalism',
+    Inscription: 'inv_inscription_tradeskill01', Jewelcrafting: 'inv_misc_gem_01', Leatherworking: 'inv_misc_armorkit_17', Mining: 'trade_mining', Skinning: 'inv_misc_pelt_wolf_01',
+    Tailoring: 'trade_tailoring', Cooking: 'inv_misc_food_15', 'First Aid': 'spell_holy_sealofsacrifice', Fishing: 'trade_fishing', Archaeology: 'trade_archaeology',
+  };
+  // Phones fold every part of a character away. What someone opens stays open on every character, and next time too.
+  const FOLDS = 'wow-open';
+  const opened = new Set<string>([load(local, FOLDS) ?? []].flat());
+  const fold = (name: string, note = '') => `<button type="button" class="fold" data-fold="${name}" aria-expanded="${opened.has(name)}"><span>${name}</span>${note}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>`;
+  const folded = (name: string) => (opened.has(name) ? 'foldable open' : 'foldable');
+  // Primary professions on one row, secondary ones on a smaller row under it.
+  const professions = (c: any) => {
+    const list = c.professions ?? [];
+    const row = (cls: string, ps: any[]) => ps.length ? `<div class="profs ${cls}" style="--n:${cls === 'pri' ? 2 : ps.length}">${ps.map((p) => `<div class="prof">
+      <img src="https://wow.zamimg.com/images/wow/icons/large/${PROF_ICONS[p.name] ?? 'inv_misc_questionmark'}.jpg" alt=""><div><p><span>${esc(p.name)}</span><span>${p.skill}${p.max ? `<small> / ${p.max}</small>` : ''}</span></p>${p.max ? `<i class="bar"><i style="width:${Math.min(100, 100 * p.skill / p.max)}%"></i></i>` : ''}</div></div>`).join('')}</div>` : '';
+    return list.length ? `<section class="professions ${folded('Professions')}">${fold('Professions')}<h3>Professions</h3>${row('pri', list.filter((p: any) => !p.secondary))}${row('sec', list.filter((p: any) => p.secondary))}</section>` : '';
+  };
+  const panels = (c: any) => {
+    const out: string[] = [];
+    const now = Date.now() / 1000;
+    const ready = (c.played?.cooldowns ?? []).filter((d: any) => d.ready <= now).length;
+    if (c.played?.cooldowns?.length) out.push(`<section class="own-cds ${folded('Cooldowns')}">${fold('Cooldowns', ready ? `<span class="ok">${ready} Ready</span>` : '')}<h3>Cooldowns</h3><table>${c.played.cooldowns.map((d: any) =>
+      `<tr><td>${cdLink(d)}</td><td data-ready="${d.ready}" class="${d.ready <= now ? 'ok' : ''}">${cooldownLabel(d.ready - now)}</td></tr>`).join('')}</table></section>`);
+    if (atCap(c) && c.mythicPlus?.runs?.length) out.push(`<section class="${folded('Mythic+')}">${fold('Mythic+')}<h3>Mythic+</h3><table>${c.mythicPlus.runs.map((r: any) =>
+      `<tr><td>${esc(r.dungeon)}</td><td>${r.level ? `+${r.level}` : '–'}</td><td style="color:${esc(r.color ?? '')}">${r.rating ?? '–'}</td></tr>`).join('')}</table></section>`);
+    if (atCap(c) && c.raids?.raids?.length) out.push(`<section class="${folded('Raids')}">${fold('Raids')}<table><tr class="th"><td><h3>Raids</h3></td><td>LFR</td><td>N</td><td>H</td><td>M</td></tr>${c.raids.raids.map((r: any) =>
+      `<tr><td>${esc(r.name)}</td>${['LFR', 'NORMAL', 'HEROIC', 'MYTHIC'].map((d) => r.progress.find((p: any) => p.difficulty === d)).map((p: any) => p ? `<td class="${p.killed === 0 ? 'dim' : p.killed === p.total ? 'ok' : ''}">${p.killed}/${p.total}</td>` : '<td class="dim">–</td>').join('')}</tr>`).join('')}</table></section>`);
+    return out.length ? `<div class="panels">${out.join('')}</div>` : '';
+  };
+
+  const stage = (c: any) => {
+    const f = c.figure ?? FIG;
+    // What Battle.net always has comes first; what the addon adds goes on a second line.
+    const facts = [[
+      atCap(c) && c.mythicPlus?.value != null && ['Mythic+', `<span style="color:${esc(c.mythicPlus.color ?? '')}">${c.mythicPlus.value}</span>`],
+      c.itemLevel && ['Item Level', c.itemLevel],
+      c.lastLogin && ['Last Seen', c.online ? '<span class="ok">Online</span>' : `<span title="${cardDate(c.lastLogin)}">${ago(c.lastLogin)}</span>`],
+    ], [
+      c.played?.money != null && ['Gold', coins(c.played.money, game === 'forever' ? 3 : 1)],
+      c.played?.seconds != null && ['Played', playedLabel(c.played.seconds)],
+    ]].map((line) => line.filter(Boolean)).filter((line) => line.length) as [string, any][][];
+    const weapons = gear(c, ['Main Hand', 'Off Hand', 'Ranged', 'Ammo']);
+    return `<article class="stage" style="--class:${classColor(c.className)}">
+      <button type="button" class="back">Back to ${esc(owner)}'s Characters</button>
+      <header>
+        <div><h2><a href="${esc(c.profileUrl)}" target="_blank" rel="noopener" title="Open in the Armory">${esc(c.name)}</a></h2>
+          <p>Level ${c.level} ${esc(raceLabel(c.race))} <b>${esc(c.spec ?? '')} ${esc(c.className)}</b></p>
+          ${c.guild ? `<p class="guild">${c.guildUrl ? `<a href="${esc(c.guildUrl)}" target="_blank" rel="noopener" title="Open the guild in the Armory">&lt;${esc(c.guild)}&gt;</a>` : `&lt;${esc(c.guild)}&gt;`}</p>` : ''}</div>
+        <div class="facts">${facts.map((line) => `<dl>${line.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`).join('')}</div>
+      </header>
+      <div class="doll ${folded('Gear')}">
+        <div class="art">${c.render ? `<img src="${esc(c.render)}" data-original="${esc(c.original)}" data-class="${esc(c.className)}" alt="${esc(c.name)}" style="--fx:${f.centerX};--s:${scale(f)};--foot:${f.top + f.height}">` : noArt(c)}</div>
+        ${c.equipment?.length ? fold('Gear') : ''}
+        <ul class="gear">${gear(c, LEFT)}</ul>
+        <ul class="gear right">${gear(c, RIGHT)}</ul>
+        ${weapons ? `<ul class="gear weapons">${weapons}</ul>` : ''}
+      </div>
+      ${professions(c)}
+      ${panels(c)}
+    </article>`;
+  };
+
+  // Every tracked profession cooldown the person has, whichever character it's on. One heading per
+  // cooldown, in order of whichever is ready soonest, with its characters under it. Clicking one opens it.
+  const FEW = 4; // characters shown per cooldown until "Show More"
+  const expanded = new Set<string>();
+  const tracked = (g: any, c: any) => {
+    const now = Date.now() / 1000;
+    const list = g.chars.flatMap((x: any) => (x.played?.cooldowns ?? []).map((d: any) => ({ ...d, x })))
+      .sort((a: any, b: any) => Math.max(a.ready, now) - Math.max(b.ready, now) || a.name.localeCompare(b.name));
+    if (!list.length) return '';
+    const ready = list.filter((d: any) => d.ready <= now).length;
+    const row = (d: any) => `
+      <div class="cd${d.x === c ? ' mine' : ''}" style="--class:${classColor(d.x.className)}">
+        <button type="button" class="cdc" data-char="${esc(d.x.key)}" title="Open ${esc(d.x.name)}">${esc(d.x.name)}</button><span class="cdt" data-ready="${d.ready}"></span></div>`;
+    const by = new Map<string, any[]>();
+    for (const d of list) by.set(d.name, [...(by.get(d.name) ?? []), d]);
+    return `<section class="tracked"><h3><span>Cooldowns</span>${ready ? `<span class="ok">${ready} Ready</span>` : ''}</h3><div class="cd-scroll">${[...by].map(([name, ds]) => {
+      const long = ds.length > FEW + 1, open = !long || expanded.has(name);
+      return `<div class="cdg"><h4>${cdLink(ds[0])}</h4>${(open ? ds : ds.slice(0, FEW)).map(row).join('')}${long ? `<button type="button" class="showmore" data-cd="${esc(name)}">${open ? 'Show Less' : `Show ${ds.length - FEW} More`}</button>` : ''}</div>`;
+    }).join('')}</div></section>`;
+  };
+  const tick = () => {
+    const now = Date.now() / 1000;
+    let finished = false;
+    view.querySelectorAll<HTMLElement>('[data-ready]').forEach((el) => {
+      const left = Number(el.dataset.ready) - now;
+      finished ||= left <= 0 && el.textContent !== '' && !el.classList.contains('ok');
+      el.textContent = cooldownLabel(left);
+      el.classList.toggle('ok', left <= 0);
+    });
+    if (finished) render(); // the order and the ready counts change
+  };
+  setInterval(tick, 1000);
+
+  // Forever gold can't be shared between factions, so it's shown for each (together if Battle.net doesn't say which).
+  const gold = (list: any[]) => {
+    const { factions, money } = groupTotals(list);
+    if (!factions.length) return money != null ? `<span>${coins(money, 1)}</span>` : '';
+    return factions.map((f) => `<span title="${f.name}: ${moneyParts(f.money).map((p) => `${p.text} ${p.coin}`).join(' ')}"><img class="fac" src="${f.icon}" alt="${f.name}">${coins(f.money, 1)}</span>`).join('');
+  };
+  const person = (g: any, c: any) => {
+    const by = new Map<string, any[]>();
+    for (const x of g.chars) {
+      const k = (game === 'forever' ? rulesetLabel(x.ruleset) : x.realm) ?? 'Other';
+      by.set(k, [...(by.get(k) ?? []), x]);
+    }
+    const t = groupTotals(g.chars);
+    const total = (game !== 'forever' && t.money != null ? `<span>Total Gold <b>${coins(t.money, 1)}</b></span>` : '')
+      + (t.seconds != null ? `<span>Total Played <b>${playedLabel(t.seconds)}</b></span>` : '');
+    return `<div class="select" data-owner="${esc(g.owner)}">
+      <div class="side"><nav class="list" aria-label="${esc(g.owner)}'s characters"><div class="scroll">${[...by].map(([name, list]) => `
+        <h3><span>${esc(name)}</span><span class="gold">${game === 'forever' ? gold(list) : ''}</span></h3>
+        ${list.map((x) => `<button type="button" class="pick" data-char="${esc(x.key)}" aria-current="${x === c}" style="--class:${classColor(x.className)}">
+          <img src="${esc(face(x))}" alt="" width="38" height="38"><span class="nm">${esc(x.name)}</span><span class="cl"><b>${x.level}</b> ${esc(x.spec ?? '')} ${esc(x.className)}</span></button>`).join('')}`).join('')}</div>
+        ${total ? `<p class="total">${total}</p>` : ''}
+      </nav></div>${stage(c)}${tracked(g, c)}</div>`;
+  };
+
+  // Names shrink to fit their spot rather than being cut off, down to 10px.
+  const fit = () => {
+    const els = [...document.querySelectorAll<HTMLElement>('.people span, .people small, .nm, .pick .cl, .cdg h4 a, .cdc, .stage h2, .stage header p, .gear a, .prof p, .panels td:first-child')];
+    els.forEach((el) => { el.style.fontSize = ''; });
+    for (let pass = 0; pass < 3; pass++) {
+      const over = els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => [el, Math.max(10, Math.floor(parseFloat(getComputedStyle(el).fontSize) * el.clientWidth / el.scrollWidth * 2) / 2)] as const);
+      if (!over.length) break;
+      over.forEach(([el, size]) => { el.style.fontSize = `${size}px`; });
+    }
+  };
+  // Wowhead adds its icons a moment later, which takes some of the width.
+  let refit = 0;
+  new MutationObserver((ms) => { if (ms.some((m) => (m.target as Element).closest?.('.gear, .tracked'))) { clearTimeout(refit); refit = window.setTimeout(fit, 60); } }).observe(view, { subtree: true, attributes: true, attributeFilter: ['class', 'data-wh-icon-added'] });
+  window.addEventListener('resize', fit);
+  document.fonts.ready.then(fit);
+
+  // Redrawing replaces every button, so the one in use gets its focus back.
+  const keepFocus = () => {
+    const el = document.activeElement as HTMLElement | null;
+    if (!el || !(view.contains(el) || peopleBar.contains(el))) return () => {};
+    const root = view.contains(el) ? view : peopleBar;
+    const sel = el.tagName.toLowerCase() + ['class', 'href', 'data-pick', 'data-char', 'data-cd', 'data-fold'].filter((a) => el.hasAttribute(a)).map((a) => `[${a}="${CSS.escape(el.getAttribute(a)!)}"]`).join('');
+    const at = [...root.querySelectorAll(sel)].indexOf(el);
+    return () => root.querySelectorAll<HTMLElement>(sel)[at]?.focus({ preventScroll: true });
+  };
+  let shown = ''; // whose list is on screen, so it keeps its scroll position
+  const render = () => {
+    const gs = groups();
+    const played = (x: any) => Math.max(...x.chars.map((c: any) => c.lastLogin ?? 0));
+    // Nobody picked yet, or not someone who plays this game: open on the first person.
+    const g = gs.find((x) => x.owner.toLowerCase() === owner.toLowerCase()) ?? gs[0];
+    if (g?.owner.toLowerCase() !== owner.toLowerCase()) who = '';
+    owner = g?.owner ?? '';
+    games.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.game === game)));
+    const refocus = keepFocus();
+    peopleBar.innerHTML = gs.map((x) => `<button type="button" data-pick="${esc(x.owner)}" data-owner="${esc(x.owner)}" aria-pressed="${x === g}">
+      <img src="${esc(face(x.chars[0]))}" alt=""><span>${esc(x.owner)}</span>${played(x) ? `<small>${ago(played(x)).replace(' months', ' mo')}</small>` : ''}</button>`).join('');
+    const scroll = view.querySelector('.scroll')?.scrollTop ?? 0, cdScroll = view.querySelector('.cd-scroll')?.scrollTop ?? 0, same = shown === `${game} ${owner}`;
+    shown = `${game} ${owner}`;
+    const c = g && (g.chars.find((x: any) => x.key === who) ?? g.chars.find((x: any) => slug(x.name) === who) ?? g.chars[0]);
+    view.innerHTML = g ? person(g, c) : `<p class="panel empty muted">${game === 'aethernal'
+      ? (unreachable ? 'The Aethernal server is unreachable right now. It may be offline for maintenance.' : aethernal ? 'No characters to show yet.' : 'Contacting the realm…')
+      : `${games.find((b) => b.dataset.game === game)!.textContent} characters appear here once they're on Battle.net.`}</p>`;
+    view.classList.toggle('opened', Boolean(g && who));
+    fit();
+    tick();
+    const on = peopleBar.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (on) peopleBar.scrollLeft += on.getBoundingClientRect().left - peopleBar.getBoundingClientRect().left - (peopleBar.clientWidth - on.offsetWidth) / 2;
+    const box = view.querySelector('.scroll');
+    // The open character's line is always in view in a long list.
+    const line = box?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (box && same) box.scrollTop = scroll;
+    else if (box && line) box.scrollTop = line.getBoundingClientRect().top - box.getBoundingClientRect().top - (box.clientHeight - line.offsetHeight) / 2;
+    const cdBox = view.querySelector('.cd-scroll');
+    if (cdBox && same) cdBox.scrollTop = cdScroll;
+    refocus();
+    (window as any).$WowheadPower?.refreshLinks?.();
+  };
+  // Our copy of a picture goes when a later deploy has a new one, so a page left open falls back to
+  // Battle.net's own, then to the class icon.
+  view.addEventListener('error', (e) => {
+    const img = e.target as HTMLImageElement;
+    if (!img.matches('.art > img')) return;
+    const { original } = img.dataset;
+    if (original && img.getAttribute('src') !== original) img.src = original;
+    else img.outerHTML = noArt({ className: img.dataset.class });
+  }, true);
+  const hash = () => `#${[game, owner.toLowerCase(), who].filter(Boolean).join('+')}`;
+  // Where you were in each game, and with each person (`picked`), for this visit: switching games or people,
+  // or leaving the page and coming back, returns there.
+  const PLACES = 'wow-places';
+  const places: Record<string, any> = load(session, PLACES) ?? {};
+  const remember = () => {
+    if (!owner) return;
+    const picked = { ...places[game]?.picked, ...(who && { [owner]: who }) };
+    places.last = game;
+    places[game] = { owner, who, picked };
+    save(session, PLACES, places);
+  };
+  // A game not visited yet opens on the same person.
+  const visit = (g: string) => { game = g; ({ owner, who } = places[g] ?? { owner, who: '' }); places.last = g; save(session, PLACES, places); };
+  // Links name a game, a person and a character: #forever+will+selven-ski. The game can be left out: #will.
+  // Says whether the person was found.
+  const read = () => {
+    let parts: string[] = [];
+    try { parts = decodeURIComponent(location.hash.slice(1)).toLowerCase().split(/[+&,/]/).filter(Boolean); } catch { /* damaged link */ }
+    const named = parts.find((p) => games.some((b) => b.dataset.game === p));
+    [owner = '', who = ''] = parts.filter((p) => p !== named);
+    const wanted = owner;
+    // Without a game: the first one the person plays.
+    game = named ?? games.map((b) => b.dataset.game!).find((g) => { game = g; return owner && groups().some((x) => x.owner.toLowerCase() === owner); }) ?? games[0].dataset.game!;
+    render();
+    remember();
+    return !wanted || owner.toLowerCase() === wanted;
+  };
+  const go = (replace = false) => { render(); history[replace ? 'replaceState' : 'pushState'](null, '', hash()); remember(); };
+
+  // Phones show one thing at a time: the person's list, then the character. Each opens at its top,
+  // and going back to a list returns to the same spot in it.
+  const phone = matchMedia('(max-width: 959px)');
+  let listY = 0;
+  const jump = (y: number) => { if (phone.matches) scrollTo({ top: y, behavior: 'instant' }); };
+  document.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest?.<HTMLElement>('button');
+    if (!b) return;
+    if (b.dataset.cd) { if (!expanded.delete(b.dataset.cd)) expanded.add(b.dataset.cd); const cd = b.dataset.cd; render(); view.querySelector<HTMLElement>(`[data-cd="${CSS.escape(cd)}"]`)?.focus({ preventScroll: true }); }
+    else if (b.dataset.game) { if (b.dataset.game !== game) { visit(b.dataset.game); go(); jump(0); } }
+    else if (b.dataset.pick != null) { owner = b.dataset.pick; who = phone.matches ? '' : places[game]?.picked?.[owner] ?? ''; listY = 0; go(); jump(0); }
+    else if (b.dataset.char) { if (!who) listY = scrollY; who = b.dataset.char; go(); jump(0); if (phone.matches) view.querySelector<HTMLElement>('.back')?.focus({ preventScroll: true }); }
+    else if (b.dataset.fold) {
+      const open = !opened.delete(b.dataset.fold);
+      if (open) opened.add(b.dataset.fold);
+      save(local, FOLDS, [...opened]);
+      b.setAttribute('aria-expanded', String(open));
+      b.parentElement!.classList.toggle('open', open);
+      fit();
+    }
+    else if (b.classList.contains('back')) { const was = who; who = ''; go(); jump(listY); view.querySelector<HTMLElement>(`.pick[data-char="${CSS.escape(was)}"]`)?.focus({ preventScroll: true }); }
+  });
+  // Up and Down walk the list, like the game's own screen.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    if (!(document.activeElement as HTMLElement)?.classList.contains('pick')) return;
+    const picks = [...view.querySelectorAll<HTMLElement>('.pick')];
+    const next = picks[picks.indexOf(document.activeElement as HTMLElement) + (e.key === 'ArrowDown' ? 1 : -1)];
+    e.preventDefault();
+    if (!next) return;
+    // On phones it only moves along the list; Enter opens. One Back leaves the list however far it went.
+    next.focus({ preventScroll: true });
+    if (!phone.matches) { who = next.dataset.char!; go(true); }
+    (document.activeElement as HTMLElement).scrollIntoView({ block: 'nearest' });
+  });
+  window.addEventListener('popstate', read);
+  const open = () => {
+    let found = true;
+    if (!location.hash && games.some((b) => b.dataset.game === places.last)) { visit(places.last); render(); } else found = read();
+    // So Back always has a real place to return to. A link to someone not found yet stays as it is until
+    // the Aethernal server has answered: they may only play there.
+    if (owner && (found || !live || aethernal)) history.replaceState(null, '', hash());
+  };
+  open();
+
+  // Aethernal: fetched live from the account panel's public API, and shown like the others. The server
+  // has no character pictures. There's no button for it while the server is switched off (AETHERNAL_ENABLED).
+  const ARMORY = 'https://wow.aethernal.net/armory';
+  const fromServer = (c: any) => {
+    const used: Record<string, number> = {};
+    return {
+      ...c, realm: c.hardcore ? 'Hardcore' : 'Aethernal', lastLogin: c.online ? Date.now() : c.lastSeen ? +new Date(c.lastSeen) : null,
+      profileUrl: `${ARMORY}/character/${encodeURIComponent(c.name)}`, guildUrl: c.guild ? `${ARMORY}/guild/${encodeURIComponent(c.guild)}` : null,
+      played: c.playedSeconds ? { seconds: c.playedSeconds, money: null, cooldowns: [] } : null,
+      professions: (c.professions ?? []).map((p: any) => ({ ...p, secondary: ['Cooking', 'First Aid', 'Fishing'].includes(p.name) })),
+      equipment: (c.equipment ?? []).map((i: any) => {
+        // The server says Shoulder, Finger and Trinket where Battle.net says Shoulders, Ring 1 and Trinket 1.
+        const slot = i.slot.replace(/\s*\d+$/, '').replace(/^Shoulder$/, 'Shoulders').replace(/^Finger$/, 'Ring');
+        return { ...i, id: i.entry, slot: /^(Ring|Trinket)$/.test(slot) ? `${slot} ${used[slot] = (used[slot] ?? 0) + 1}` : slot };
+      }),
+    };
+  };
+  if (live) {
+    const REFRESH_MS = 60_000;
+    let loadedAt = 0;
+    const refresh = async () => {
+      loadedAt = Date.now();
+      const back = !aethernal || unreachable;
+      let realm: any = null;
+      try {
+        const res = await fetch(live.dataset.api!);
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.json();
+        aethernal = data.characters.map(fromServer);
+        realm = data.realm;
+      } catch { /* shown as unreachable */ }
+      unreachable = !realm;
+      const dot = live.querySelector<HTMLElement>('.realm-dot')!;
+      dot.hidden = false;
+      dot.classList.toggle('on', Boolean(realm?.online));
+      live.title = `Aethernal server: ${!realm ? 'Unreachable' : realm.online ? `Online · ${realm.playersOnline} playing` : 'Offline'}`;
+      // A link to someone here can only be followed once the characters are in.
+      if (realm && back) open(); else if (game === 'aethernal') render();
+    };
+    refresh();
+    // Every minute, but only while the page is visible; coming back to it refreshes at once if that's overdue.
+    const due = () => { if (document.visibilityState === 'visible' && Date.now() - loadedAt >= REFRESH_MS) refresh(); };
+    setInterval(due, 5000);
+    document.addEventListener('visibilitychange', due);
   }
 </script>
 
-<style>
-  /* Global where the Aethernal tab's markup (injected by script) needs it too. */
-  :global(.empty) { padding: 18px 20px; margin: 0; }
-  /* The Cards / Compact switch sits at the end of the intro line; just its icons on phones. */
-  .intro { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
-  .intro .lead { margin: 0; }
-  .views { flex: none; margin-top: -16px; display: flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--panel); }
-  .views button {
-    display: flex; align-items: center; gap: 7px; padding: 7px 12px; border: 0; background: none; cursor: pointer;
-    font: inherit; font-size: 0.85rem; font-weight: 500; color: var(--muted);
-  }
-  .views button + button { border-left: 1px solid var(--border); }
-  .views button:hover { color: var(--text); }
-  .views button[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
-  .views button:focus-visible { outline-offset: -2px; }
-  .views svg { width: 14px; height: 14px; fill: currentColor; }
-  @media (max-width: 700px) {
-    .views span { display: none; }
-    .views button { padding: 12px 14px; }
-    .views svg { width: 16px; height: 16px; }
-  }
-  .tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--border); margin: 0 0 20px; }
-  .tab {
-    font: inherit; font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; letter-spacing: 0.03em;
-    color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
-    padding: 6px 12px 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
-  }
-  @media (max-width: 360px) { .tab { font-size: 1rem; padding-inline: 8px; gap: 6px; } }
-  .tab:hover { color: var(--text); }
-  .tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
-  .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-  .n, :global(.person .n) {
-    font-family: var(--font-body); font-size: 0.72rem; font-weight: 600; letter-spacing: 0;
-    color: var(--muted); background: var(--panel-alt); border-radius: 999px; padding: 0 8px;
-  }
-  .n:empty { display: none; }
-  .realm-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff6b6f; }
+<style is:global>
+  .wow button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  .wow .coin, .wow .fac { display: inline-block; width: 1em; height: 1em; margin-left: 0.2em; vertical-align: -0.12em; }
+  .wow .fac { width: 1.2em; height: 1.2em; margin: 0 0.35em 0 0; border-radius: 3px; vertical-align: -0.25em; }
+  .wow .empty { margin: 20px 0 0; padding: 18px 20px; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .head h1 { margin: 0; white-space: nowrap; }
+  .games { flex: none; display: flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--panel); }
+  .games button { padding: 8px 16px; font-weight: 600; font-size: 0.9rem; color: var(--muted); }
+  .games button[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+  .games button:focus-visible { outline-offset: -2px; }
+  .realm-dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #ff6b6f; }
   .realm-dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
 
-  /* One box per person, edged in their colour, holding their cards. The box reaches 8px past the
-     page column on each side so the grid inside keeps the column's full width (3 cards per row).
-     Not on phones, which keep their side margins. */
-  :global(.person) {
-    margin: 0 -8px 12px; border: 1px solid var(--border); border-left: 3px solid var(--owner, var(--border-hi));
-    border-radius: var(--radius); background: var(--panel); scroll-margin-top: 76px; /* clears the sticky header */
+  /* A face per person. */
+  .people { display: flex; gap: 2px; margin: 18px 0 0; overflow-x: auto; scrollbar-width: none; }
+  .people button { flex: 0 0 74px; min-width: 0; padding: 6px 3px 4px; border-radius: 8px; font: 600 0.78rem var(--font-body); color: var(--owner, var(--text)); opacity: 0.65; }
+  .people button:hover, .people button[aria-pressed="true"] { opacity: 1; }
+  .people button[aria-pressed="true"] { background: color-mix(in srgb, var(--owner, var(--accent)) 20%, transparent); }
+  .people button:focus-visible { outline-offset: -2px; }
+  .people span, .people small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .people small { font-size: 0.68rem; font-weight: 400; line-height: 1.4; color: var(--muted); }
+  .people img { width: 44px; height: 44px; margin: 0 auto 3px; border-radius: 50%; border: 2px solid var(--owner, var(--border)); }
+
+  /* One person: their characters, the one that's open, and their cooldowns if they have any. The page
+     keeps one width, so the list never moves between people. */
+  .select { display: grid; grid-template-columns: 296px minmax(0, 1fr); gap: 16px; margin-top: 20px; align-items: start; }
+  .side { min-width: 0; }
+  .list, .tracked { border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
+  .list h3, .tracked h3 { display: flex; justify-content: space-between; margin: 0; padding: 10px 16px 8px; background: var(--panel-alt); font: 700 0.85rem var(--font-body); letter-spacing: 0; color: var(--text); white-space: nowrap; }
+  .list .scroll, .cd-scroll { overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+  .list .scroll { max-height: 620px; padding: 0 8px 8px; }
+  .list h3 { position: sticky; top: 0; z-index: 1; gap: 10px; margin: 0 -8px 4px; }
+  .list .pick + h3 { margin-top: 10px; }
+  .list .gold { display: flex; gap: 8px; }
+  .list .pick { display: grid; grid-template: "f n" "f c" / 38px minmax(0, 1fr); column-gap: 10px; align-items: center; width: 100%; padding: 6px 10px 6px 6px; border-radius: 6px; text-align: left; white-space: nowrap; line-height: 1.3; scroll-margin: 44px 0 8px; /* clear of the heading that stays on top */ }
+  .pick img { grid-area: f; border-radius: 6px; border: 2px solid var(--class); }
+  .pick .nm, .pick .cl { overflow: hidden; text-overflow: ellipsis; }
+  .pick .nm { grid-area: n; font-weight: 600; font-size: 0.92rem; color: var(--class); }
+  .pick .cl { grid-area: c; font-size: 0.78rem; color: var(--muted); }
+  .pick .cl b { color: var(--text); }
+  .pick:hover { background: var(--panel-alt); }
+  .list .pick:focus-visible { outline-offset: -2px; }
+  .pick[aria-current="true"] { background: color-mix(in srgb, var(--class) 20%, var(--panel)); }
+  .list .total { display: grid; gap: 2px; margin: 0; padding: 10px 16px; border-top: 1px solid var(--border); font-size: 0.82rem; color: var(--muted); }
+  .total span { display: flex; justify-content: space-between; }
+  .total b { color: var(--text); }
+
+  /* Cooldowns. The whole line opens the character. */
+  .wow .ok { color: var(--ok); }
+  .wow .dim { color: var(--muted); }
+  .cd-scroll { max-height: 640px; padding: 6px 8px 8px; }
+  .cdg + .cdg { margin-top: 8px; }
+  .cdg h4 { position: sticky; top: -6px; z-index: 2; display: flex; align-items: center; margin: 0 0 2px; padding: 5px 8px; background: var(--panel); font: 700 0.78rem var(--font-body); border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .cdg h4 a { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.84rem; }
+  .cdg h4 a, .own-cds a { color: var(--text); text-decoration: none; }
+  .cdg h4 a:hover, .own-cds a:hover { text-decoration: underline; }
+  .cd { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; white-space: nowrap; line-height: 1.4; }
+  .cd:hover { background: var(--panel-alt); }
+  .cd.mine { background: color-mix(in srgb, var(--class) 14%, var(--panel)); }
+  .wow .cdc { min-width: 0; padding: 0; font-size: 0.78rem; color: var(--class); text-align: left; overflow: hidden; text-overflow: ellipsis; }
+  .cdc::after { content: ''; position: absolute; inset: 0; border-radius: 6px; }
+  .cdt { flex: none; font-size: 0.82rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .wow .showmore { display: block; width: 100%; padding: 5px 8px; font-size: 0.75rem; font-weight: 600; color: var(--accent); text-align: left; border-radius: 6px; }
+  .wow .showmore:hover { background: var(--panel-alt); }
+
+  /* The open character: name and stats, then gear around the art, professions and progress. */
+  .stage { position: relative; min-width: 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background:
+    radial-gradient(60% 480px at 50% 330px, color-mix(in srgb, var(--class) 26%, transparent), transparent), var(--panel); }
+  .stage .back, .fold { display: none; }
+  .stage header { position: relative; z-index: 2; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 24px; padding: 18px 24px 0; white-space: nowrap; }
+  .stage header > div:first-child { min-width: 0; max-width: 100%; }
+  .stage h2, .stage header p { margin: 0; overflow: hidden; text-overflow: ellipsis; }
+  .stage h2 { font-size: 1.9rem; }
+  .stage h2 a { color: var(--class); text-decoration: none; }
+  .stage header p { font-size: 0.95rem; }
+  .stage header b { color: var(--class); font-weight: 600; }
+  .stage .guild { color: var(--muted); }
+  .stage .guild a { color: inherit; text-decoration: none; }
+  .stage .guild a:hover { color: var(--text); text-decoration: underline; }
+  .facts { display: grid; gap: 4px; margin-top: 2px; line-height: 1.35; }
+  .facts dl { display: flex; gap: 20px; margin: 0; }
+  .facts dt { font-size: 0.75rem; color: var(--muted); }
+  .facts dd { margin: 0; font-weight: 600; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+
+  .doll { position: relative; display: grid; grid-template-columns: 275px minmax(0, 480px) 275px; justify-content: center; padding: 18px 24px 20px; }
+  .doll .art { --base: 740px; --feet: 468px; position: absolute; inset: 0; pointer-events: none; }
+  .doll .art::after { content: ''; position: absolute; left: 32%; right: 32%; top: calc(var(--feet) - 16px); height: 34px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.7), transparent); }
+  .doll .art > img { --ih: calc(var(--base) * var(--s)); position: absolute; z-index: 1; max-width: none; height: var(--ih); width: calc(var(--ih) * 1.3333); left: calc(50% - var(--ih) * 1.3333 * var(--fx)); top: calc(var(--feet) - var(--ih) * var(--foot)); }
+  .noart { position: absolute; z-index: 1; left: 50%; top: 180px; transform: translateX(-50%); }
+  .noart img { width: 128px; height: 128px; border-radius: 14px; border: 3px solid var(--class); }
+  .gear { list-style: none; margin: 0; padding: 0; position: relative; z-index: 2; min-height: 440px; --edge: rgba(0, 0, 0, 0.8); text-shadow: 1px 0 1px var(--edge), -1px 0 1px var(--edge), 0 1px 1px var(--edge), 0 -1px 1px var(--edge), 0 0 6px rgba(0, 0, 0, 0.6); }
+  .gear li { height: 46px; margin-bottom: 8px; line-height: 1.35; white-space: nowrap; }
+  .gear a { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 0.86rem; font-weight: 500; text-decoration: none; }
+  .gear a:hover { text-decoration: underline; }
+  .gear li span { font-size: 0.75rem; color: var(--muted); }
+  .gear b { color: var(--text); margin-left: 4px; }
+  .gear.right { grid-column: 3; text-align: right; }
+  .gear.weapons { grid-column: 1 / -1; min-height: 0; display: flex; justify-content: center; gap: 36px; padding-top: 24px; text-align: center; }
+  .weapons li { margin: 0; min-width: 0; }
+
+  .professions, .panels { border-top: 1px solid var(--border); background: var(--panel); }
+  .professions, .panels section { min-width: 0; padding: 14px 24px 18px; }
+  .professions { position: relative; z-index: 2; }
+  .professions h3, .panels h3 { margin: 0 0 8px; font: 700 0.9rem var(--font-body); letter-spacing: 0; color: var(--text); }
+  .panels h3 { margin-bottom: 6px; }
+  .profs { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 12px 24px; }
+  .profs + .profs { margin-top: 14px; }
+  .prof { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; }
+  .prof img { width: 38px; height: 38px; border-radius: 6px; border: 1px solid var(--border); }
+  .prof p { display: flex; justify-content: space-between; gap: 8px; margin: 0; font-size: 0.92rem; font-weight: 600; line-height: 1.5; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .prof small { color: var(--muted); font-weight: 400; }
+  .sec .prof img { width: 28px; height: 28px; border-radius: 5px; }
+  .sec .prof p { font-size: 0.82rem; font-weight: 500; }
+  .bar { display: block; height: 3px; margin-top: 2px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); }
+  .bar i { display: block; height: 100%; border-radius: 2px; background: var(--class); }
+  .pri .bar { height: 5px; }
+  .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+  .panels table { width: 100%; border-collapse: collapse; font-size: 0.84rem; font-variant-numeric: tabular-nums; }
+  .panels td { padding: 3px 0 3px 12px; text-align: right; white-space: nowrap; }
+  .panels td:first-child { padding-left: 0; text-align: left; width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .panels .th { color: var(--muted); font-size: 0.75rem; }
+  .panels .th td { padding-block: 0; vertical-align: baseline; }
+
+  /* Room for a third column: cooldowns go on the right. */
+  @media (min-width: 1240px) {
+    .select { grid-template-columns: 270px minmax(0, 1fr); gap: 14px; }
+    .select:has(.tracked) { grid-template-columns: 270px minmax(0, 1fr) 256px; }
+    .select:has(.tracked) .stage :is(header, .doll, .professions, .panels section) { padding-inline: 18px; }
+    .select:has(.tracked) .doll { grid-template-columns: 238px minmax(0, 1fr) 238px; }
+    .select:has(.tracked) .stage header { gap: 16px; }
+    .select:has(.tracked) .gear a { font-size: 0.8rem; }
+    .wow .cdc { font-size: 0.75rem; }
+    .cdt { font-size: 0.78rem; }
   }
-  :global(.person[open]) { padding-bottom: 10px; }
-  @media (max-width: 700px) { :global(.person) { margin-inline: 0; } }
-  :global(.person summary) {
-    list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px;
-    padding: 12px 14px 12px 12px; white-space: nowrap;
+  /* The stats sit against the right edge, beside the name. The header keeps one height with or without
+     a second line, so the gear and art stay put from one character to the next. */
+  @media (min-width: 1151px) {
+    .stage header { flex-wrap: nowrap; min-height: 105px; }
+    .facts { flex: none; }
+    .facts dl { justify-content: flex-end; text-align: right; }
   }
-  :global(.person summary::-webkit-details-marker) { display: none; }
-  :global(.person summary:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius); }
-  :global(.person .chev) {
-    width: 8px; height: 8px; flex: none; transform: rotate(-45deg); transition: transform 0.15s;
-    border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted);
+  /* Not enough: cooldowns go under the list. */
+  @media (min-width: 960px) and (max-width: 1239px) {
+    .select:has(.tracked) { grid-template: "s c" auto "t c" 1fr / 296px minmax(0, 1fr); }
+    .select:has(.tracked) .side { grid-area: s; }
+    .select:has(.tracked) .stage { grid-area: c; }
+    .select .tracked { grid-area: t; }
   }
-  :global(.person[open] .chev) { transform: rotate(45deg); }
-  :global(.person .who) { font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; color: var(--owner, var(--text)); }
-  :global(.person summary:hover .who) { filter: brightness(1.15); }
-  /* Copy-link button: shows when the header is hovered or the button has keyboard focus, and always
-     on touch screens. Its space is always kept so nothing moves. */
-  :global(.person .copy-link) {
-    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/%3E%3C/svg%3E");
-    flex: none; width: 24px; height: 24px; margin: 0 -4px; padding: 5px; border: 0; border-radius: 4px;
-    background: none; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity 0.15s;
+  @media (max-width: 1239px) { .profs { column-gap: 14px; } .sec .prof { gap: 8px; } }
+  @media (max-width: 1150px) { .doll { grid-template-columns: 210px minmax(0, 1fr) 210px; } .stage header { flex-direction: column; gap: 6px; } }
+  @media (min-width: 960px) {
+    /* A character's own cooldowns are only listed on phones; here they're in the cooldowns box. */
+    .panels .own-cds, .panels:not(:has(section:not(.own-cds))) { display: none; }
+    /* Where the gear columns are narrow, long names may reach a little over the art. */
+    .doll { --over: 0px; }
+    .gear:not(.weapons, .right) a { margin-right: calc(-1 * var(--over)); }
+    .gear.right a { margin-left: calc(-1 * var(--over)); }
   }
-  :global(.person .copy-link::before) {
-    content: ''; display: block; width: 14px; height: 14px; background: currentColor;
-    -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat;
+  @media (min-width: 960px) and (max-width: 1239px) { .doll { --over: 36px; } }
+  @media (min-width: 1240px) { .select:has(.tracked) .doll { --over: 36px; } }
+
+  /* Phones and small tablets: the list first, and picking a character opens it in the list's place. */
+  @media (max-width: 959px) {
+    .select { display: block; margin-top: 14px; }
+    .select .stage, .opened .side, .opened .tracked { display: none; }
+    .opened .stage { display: block; }
+    /* Nothing is open while the list shows, so nothing is highlighted. */
+    #view:not(.opened) :is(.pick, .cd):not(:hover) { background: none; }
+    .select .tracked { margin-top: 14px; }
+    .list .scroll, .cd-scroll { max-height: none; }
+    .list .pick, .cd { padding-block: 9px; }
+    .stage .back { display: block; width: 100%; padding: 12px 16px; text-align: left; font-size: 0.88rem; font-weight: 600; color: var(--accent); border-bottom: 1px solid var(--border); }
+    .stage .back:focus-visible, .stage .fold:focus-visible { outline-offset: -2px; }
+    .stage header { padding: 14px 16px 0; }
+    .stage h2 { font-size: 1.5rem; }
+    .facts dd { font-size: 0.85rem; }
+
+    /* Every part folds away. Open ones get a short, faint line under the title, lighter than the ones between parts. */
+    .stage .fold { position: relative; z-index: 2; display: flex; align-items: center; gap: 12px; width: calc(100% + 32px); margin-inline: -16px; padding: 14px 16px; font-size: 0.9rem; font-weight: 700; color: var(--text); }
+    .stage .open > .fold { margin-bottom: 12px; }
+    .open > .fold::after { content: ''; position: absolute; inset: auto 16px 0; height: 1px; background: var(--border); opacity: 0.6; }
+    .fold span:first-child { margin-right: auto; }
+    .fold .ok { font-size: 0.82rem; font-weight: 600; }
+    .fold svg { width: 14px; height: 14px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s; }
+    .open > .fold svg { transform: rotate(180deg); }
+    .foldable:not(.open) > :is(.gear, .profs, table), .foldable > h3, .foldable .th h3 { display: none; }
+    .stage section.foldable { padding: 0 16px; }
+    .stage section.foldable.open { padding-bottom: 16px; }
+    .panels section + section, .doll .fold { border-top: 1px solid var(--border); }
+
+    /* The class colour's glow stops at the end of the art; the parts under it are plain. */
+    .doll { display: block; padding: 360px 16px 0; background: linear-gradient(transparent 360px, var(--panel) 360px); }
+    .doll.open { padding-bottom: 8px; }
+    .doll .art { --base: 530px; --feet: 338px; }
+    .doll .art::after { top: 324px; left: 20%; right: 20%; }
+    .gear, .gear.right { min-height: 0; text-align: left; }
+    .gear.weapons { display: block; padding: 0; text-align: left; }
+    .gear li { display: flex; align-items: baseline; height: auto; margin: 0; padding: 5px 0; }
+    .gear li span { flex: 0 0 86px; }
+    .gear a { min-width: 0; }
+    .profs { grid-template-columns: minmax(0, 1fr); }
   }
-  :global(.person summary:hover .copy-link), :global(.person .copy-link:focus-visible), :global(.person .copy-link.copied) { opacity: 1; }
-  :global(.person .copy-link:hover) { color: var(--accent); }
-  :global(.person .copy-link:focus-visible) { outline: 2px solid var(--accent); }
-  :global(.person .copy-link.copied) {
-    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
-    color: var(--ok);
-  }
-  @media (hover: none) { :global(.person .copy-link) { opacity: 1; } }
-  /* A class icon per character, on the right. The box fills the free space whatever it holds, so the
-     script can work out how many icons fit (fitIcons). */
-  :global(.person .icons) { display: flex; gap: 4px; flex: 1; justify-content: flex-end; overflow: hidden; min-width: 0; }
-  :global(.person .icons img) { border-radius: 3px; flex: none; }
-  :global(.person .icons img[hidden]) { display: none; }
-  :global(.person .icons .extra) {
-    flex: none; width: 22px; line-height: 22px; text-align: center; font-size: 0.72rem; font-weight: 600; color: var(--muted);
-  }
-  /* Phones: a finger-sized tap area around the link icon, without making the header taller. */
-  @media (max-width: 700px) {
-    :global(.person .copy-link) { width: 44px; height: 44px; padding: 15px; margin: -10px 0 -10px -14px; }
-  }
-  :global(.person .chars) {
-    display: grid; gap: 16px; padding: 0 8px 0 4px;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-  }
-  /* Cards view: just the card, as if the entry around it weren't there. */
-  :global(.entry) { display: contents; }
-  :global(.tile) { display: none; }
-  /* Compact view: a tile per character, with its card under it once opened. */
-  :global(.compact .chars) { gap: 8px; align-items: start; }
-  :global(.compact .entry) {
-    display: block; min-width: 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
-    background: linear-gradient(90deg, color-mix(in srgb, var(--class) 14%, transparent), transparent 60%);
-  }
-  :global(.compact .entry:hover) { border-color: color-mix(in srgb, var(--class) 60%, transparent); }
-  :global(.compact .tile) {
-    display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; padding: 7px 10px;
-    border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.8rem; line-height: 1.3; text-align: left; white-space: nowrap; cursor: pointer;
-  }
-  :global(.tile:focus-visible) { outline-offset: -2px; }
-  :global(.tile .face) { width: 36px; height: 36px; border-radius: 6px; border: 2px solid var(--class); }
-  /* Two rows, name and last seen, then class and money, each on one shared text line. */
-  :global(.tile .row) { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-  :global(.tile .name), :global(.tile .what) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  :global(.tile .name) { font-size: 0.92rem; font-weight: 700; color: var(--class); }
-  :global(.tile .hardcore) { margin-left: 6px; padding: 2px 7px; vertical-align: 0.15em; }
-  :global(.tile .info) { flex: none; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
-  :global(.tile .money) { display: flex; gap: 0.45em; }
-  :global(.tile .money img) { display: inline-block; width: 1em; height: 1em; margin-left: 0.2em; vertical-align: -0.12em; }
   @media (max-width: 480px) {
-    :global(.compact .tile) { gap: 8px; padding-inline: 8px; font-size: 0.75rem; }
-    :global(.tile .name) { font-size: 0.86rem; }
-    :global(.tile .info) { font-size: 0.7rem; }
-    :global(.tile .money > span + span) { display: none; }
+    .head h1 { font-size: 1.1rem; }
+    .games button { padding: 11px 10px; font-size: 0.82rem; }
+    .stage header { align-items: stretch; }
+    .gear li { display: block; }
   }
-  :global(.compact .tile[aria-expanded="false"] + .char) { display: none; }
-  :global(.compact .entry .char) { border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
-  :global(.friends-title) { font-size: 1rem; color: var(--muted); margin: 28px 0 12px; }
+  /* The smallest phones, down to 320px. */
+  @media (max-width: 380px) {
+    .head { gap: 8px; }
+    .head h1 { font-size: 1rem; }
+    .games button { padding-inline: 8px; font-size: 0.78rem; }
+  }
+  /* No room beside the title: the games get a row of their own. */
+  @media (max-width: 340px) { .head { flex-wrap: wrap; } .games { width: 100%; } .games button { flex: 1; } }
+  @media (max-width: 540px) { .head:has(.games > :nth-child(3)) { flex-wrap: wrap; } .games:has(> :nth-child(3)) { width: 100%; } .games:has(> :nth-child(3)) button { flex: 1; } }
 </style>

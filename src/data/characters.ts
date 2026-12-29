@@ -3,7 +3,7 @@
 // Modern (and later WoW Forever / Classic) characters are fetched from the Battle.net API by
 // scripts/fetch-modern.mjs during each deploy. `namespace` is the Battle.net profile namespace:
 // 'profile-us' for modern, 'profile-classic-us' / 'profile-classic1x-us' for Classic flavors.
-// `game` picks the section the card shows in on the WoW page; it defaults to 'modern'.
+// `game` picks which game the character shows under on the WoW page; it defaults to 'modern'.
 export type BlizzardGame = 'modern' | 'forever';
 
 // The retail game is labelled with the current expansion. Change this when a new expansion launches.
@@ -18,7 +18,7 @@ export interface BlizzardCharacter {
   namespace: string;
   owner: string;
   game?: BlizzardGame;
-  // Forever has no servers, just region-wide rulesets, shown on the card in place of the realm.
+  // Forever has no servers, just region-wide rulesets, shown in place of the realm.
   // The fetched profile carries the real ruleset; this is only the fallback label.
   // Shown as PVE, PVP, RP-PVE, RP-PVP or Hardcore (see rulesetLabel in src/lib/wow.ts).
   ruleset?: string;
@@ -87,7 +87,7 @@ export const blizzardCharacters: BlizzardCharacter[] = [
   { name: 'Maggie Moocowski', region: 'us', namespace: 'profile-forever-us', owner: 'Will', game: 'forever', ruleset: 'RP-PVP' },
 ];
 
-// Forever has both HD (modern) and SD (original) character models. Cards show the HD render and
+// Forever has both HD (modern) and SD (original) character models. Characters show the HD render and
 // portrait unless the owner plays with SD models and is listed here. Games without SD renders
 // (Midnight) always show HD. Read by scripts/fetch-modern.mjs during each deploy.
 export const SD_OWNERS = ['Will'];

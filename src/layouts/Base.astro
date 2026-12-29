@@ -6,6 +6,7 @@ import { AETHERNAL_ENABLED } from '../data/characters';
 interface Props {
   title?: string;
   description?: string;
+  wide?: boolean; // a wider page, header and footer included
 }
 
 const {
@@ -13,6 +14,7 @@ const {
   description = AETHERNAL_ENABLED
     ? 'Aethernal: our WoW server, characters, MTG decks and other projects.'
     : 'Aethernal: our WoW characters, MTG decks and other projects.',
+  wide,
 } = Astro.props;
 const fullTitle = title ? `${title} · Aethernal` : 'Aethernal';
 const path = Astro.url.pathname;
@@ -20,7 +22,7 @@ const path = Astro.url.pathname;
 const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
 ---
 <!doctype html>
-<html lang="en">
+<html lang="en" class:list={{ wide }}>
   <head>
     <script is:inline>document.documentElement.classList.add('js');</script>
     <meta charset="utf-8" />
