@@ -106,6 +106,13 @@ const games = AETHERNAL_ENABLED ? `Forever, ${CURRENT_EXPANSION} and the Aethern
     Inscription: 'inv_inscription_tradeskill01', Jewelcrafting: 'inv_misc_gem_01', Leatherworking: 'inv_misc_armorkit_17', Mining: 'trade_mining', Skinning: 'inv_misc_pelt_wolf_01',
     Tailoring: 'trade_tailoring', Cooking: 'inv_misc_food_15', 'First Aid': 'spell_holy_sealofsacrifice', Fishing: 'trade_fishing', Archaeology: 'trade_archaeology',
   };
+  // The game's own bar art for each profession (Archaeology has none, so its bar is ours). Forever has its own colours for a few of them.
+  const PROF_BARS = new Set(['alchemy', 'archaeology', 'blacksmithing', 'cooking', 'enchanting', 'engineering', 'first-aid', 'fishing', 'herbalism', 'inscription', 'jewelcrafting', 'leatherworking', 'mining', 'skinning', 'tailoring']);
+  const FOREVER_BARS = new Set(['alchemy', 'enchanting', 'skinning']);
+  const profBar = (name: string) => {
+    const n = slug(name);
+    return `/images/professions/${!PROF_BARS.has(n) ? 'default' : game === 'forever' && FOREVER_BARS.has(n) ? `${n}-forever` : n}.webp`;
+  };
   // Phones fold every part of a character away. What someone opens stays open on every character, and next time too.
   const FOLDS = 'wow-open';
   const opened = new Set<string>([load(local, FOLDS) ?? []].flat());
@@ -115,7 +122,7 @@ const games = AETHERNAL_ENABLED ? `Forever, ${CURRENT_EXPANSION} and the Aethern
   const professions = (c: any) => {
     const list = c.professions ?? [];
     const row = (cls: string, ps: any[]) => ps.length ? `<div class="profs ${cls}" style="--n:${cls === 'pri' ? 2 : ps.length}">${ps.map((p) => `<div class="prof">
-      <img src="https://wow.zamimg.com/images/wow/icons/large/${PROF_ICONS[p.name] ?? 'inv_misc_questionmark'}.jpg" alt=""><div><p><span>${esc(p.name)}</span><span>${p.skill}${p.max ? `<small> / ${p.max}</small>` : ''}</span></p>${p.max ? `<i class="bar"><i style="width:${Math.min(100, 100 * p.skill / p.max)}%"></i></i>` : ''}</div></div>`).join('')}</div>` : '';
+      <img src="https://wow.zamimg.com/images/wow/icons/large/${PROF_ICONS[p.name] ?? 'inv_misc_questionmark'}.jpg" alt=""><div><p><span>${esc(p.name)}</span><span>${p.skill}${p.max ? `<small> / ${p.max}</small>` : ''}</span></p>${p.max ? `<i class="bar"><i style="background-image:url(${profBar(p.name)});clip-path:inset(0 ${Math.max(0, 100 - 100 * p.skill / p.max)}% 0 0)"></i></i>` : ''}</div></div>`).join('')}</div>` : '';
     return list.length ? `<section class="professions ${folded('Professions')}">${fold('Professions')}<h3>Professions</h3>${row('pri', list.filter((p: any) => !p.secondary))}${row('sec', list.filter((p: any) => p.secondary))}</section>` : '';
   };
   const panels = (c: any) => {
@@ -525,17 +532,22 @@ const games = AETHERNAL_ENABLED ? `Forever, ${CURRENT_EXPANSION} and the Aethern
   .profs + .profs { margin-top: 12px; }
   .prof { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; }
   .prof img { width: 38px; height: 38px; border-radius: 6px; border: 1px solid var(--border); }
-  .prof p { display: flex; justify-content: space-between; gap: 8px; margin: 0; font-size: 0.92rem; font-weight: 600; line-height: 1.5; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .prof small { color: var(--muted); font-weight: 400; }
+  /* As in the game, the name and skill are written over the bar. The margin on top centres the letters. */
+  .prof > div { display: grid; align-items: center; }
+  .prof p, .bar { grid-area: 1 / 1; min-width: 0; }
+  .prof p { z-index: 1; display: flex; justify-content: space-between; gap: 8px; margin: 1px 10px 0; text-shadow: 0 0 3px #000, 0 1px 2px #000, 0 0 6px #000; font-size: 0.92rem; font-weight: 600; line-height: 1.5; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  /* Raised to sit level with the middle of the bigger number: a whole pixel, as smaller amounts can get rounded away. */
+  .prof small { position: relative; top: -1px; font-weight: 400; }
   /* Side by side, the secondary ones are smaller. In one column (phones) they all match. */
   @media (min-width: 960px) {
     .profs + .profs { margin-top: 14px; }
     .sec .prof img { width: 28px; height: 28px; border-radius: 5px; }
-    .sec .prof p { font-size: 0.82rem; font-weight: 500; }
+    .sec .prof p { margin-top: 2px; font-size: 0.82rem; font-weight: 500; }
+    .sec .bar { height: 22px; }
   }
-  .bar { display: block; height: 3px; margin-top: 2px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); }
-  .bar i { display: block; height: 100%; border-radius: 2px; background: var(--class); }
-  .pri .bar { height: 5px; }
+  .bar { display: block; height: 26px; border-radius: 3px; overflow: hidden; background: rgba(0, 0, 0, 0.45); box-shadow: 0 0 0 1px var(--border); }
+  /* The art always spans the whole bar, and is cut off where the skill ends. */
+  .bar i { display: block; height: 100%; background: left center / cover; }
   .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
   .panels table { width: 100%; border-collapse: collapse; font-size: 0.84rem; font-variant-numeric: tabular-nums; }
   .panels td { padding: 3px 0 3px 12px; text-align: right; white-space: nowrap; }
