@@ -546,7 +546,7 @@ const games = AETHERNAL_ENABLED ? `Forever, ${CURRENT_EXPANSION} and the Aethern
     .sec .bar { height: 22px; }
   }
   .bar { display: block; height: 26px; border-radius: 3px; overflow: hidden; background: rgba(0, 0, 0, 0.45); box-shadow: 0 0 0 1px var(--border); }
-  /* The art always spans the whole bar, and is cut off where the skill ends. */
+  /* The art keeps its proportions and is cut off where the skill ends. It is saved at 3x for sharp screens. */
   .bar i { display: block; height: 100%; background: left center / cover; }
   .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
   .panels table { width: 100%; border-collapse: collapse; font-size: 0.84rem; font-variant-numeric: tabular-nums; }
