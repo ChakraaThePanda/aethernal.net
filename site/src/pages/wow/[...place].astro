@@ -20,7 +20,7 @@ const data = JSON.stringify((loadModern()?.characters ?? []).filter((c) => !c.er
 const games = AETHERNAL_ENABLED ? `Forever, ${CURRENT_EXPANSION} and the Aethernal server` : `Forever and ${CURRENT_EXPANSION}`;
 const description = c ? summary(c) : `Live World of Warcraft character profiles for Pat, Mimi and friends on ${games}.`;
 ---
-<Base wide title={c?.name ?? 'WoW Characters'} description={description} card={card && await cardUrl(card, c)}>
+<Base title={c?.name ?? 'WoW Characters'} description={description} card={card && await cardUrl(card, c)}>
   <div class="wow">
     <div class="head">
       <h1>WoW Characters</h1>
@@ -230,7 +230,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
         ${list.map((x) => `<button type="button" class="pick" data-char="${esc(x.key)}" aria-current="${x === c}" style="--class:${classColor(x.className)}">
           <img src="${esc(face(x))}" alt="" width="38" height="38"><span class="nm">${esc(x.name)}</span><span class="cl"><b>${x.level}</b> ${esc(x.spec ?? '')} ${esc(x.className)}</span></button>`).join('')}`).join('')}</div>
         ${total ? `<p class="total">${total}</p>` : ''}
-      </nav></div>${stage(c)}${tracked(g, c)}</div>`;
+      </nav>${tracked(g, c)}</div>${stage(c)}</div>`;
   };
 
   // When not everyone fits, half a person shows at the end of the row, faded, so it's clear there are more.
@@ -477,11 +477,10 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   /* One person: their characters, the one that's open, and their cooldowns if they have any. The page
      keeps one width, so the list never moves between people. */
   .select { display: grid; grid-template-columns: 296px minmax(0, 1fr); gap: 16px; margin-top: 20px; align-items: start; }
-  .side { min-width: 0; }
   .list, .tracked { border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
   .list h3, .tracked h3 { display: flex; justify-content: space-between; margin: 0; padding: 9px 16px; background: var(--panel-alt); font: 700 0.85rem var(--font-body); letter-spacing: 0; color: var(--text); white-space: nowrap; }
   .list .scroll, .cd-scroll { overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
-  .list .scroll { max-height: 620px; padding: 0 8px 8px; }
+  .list .scroll { padding: 0 8px 8px; }
   .list h3 { position: sticky; top: 0; z-index: 1; gap: 10px; margin: 0 -8px 4px; }
   .list .pick + h3 { margin-top: 10px; }
   .list .gold { display: flex; gap: 8px; }
@@ -507,7 +506,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   /* Cooldowns. The whole line opens the character. */
   .wow .ok { color: var(--ok); }
   .wow .dim { color: var(--muted); }
-  .cd-scroll { max-height: 640px; padding: 6px 8px 8px; }
+  .cd-scroll { padding: 6px 8px 8px; }
   .cdg + .cdg { margin-top: 8px; }
   .cdg h4 { position: sticky; top: -6px; z-index: 2; display: flex; align-items: center; margin: 0 0 2px; padding: 6px 8px 4px; background: var(--panel); font: 700 0.78rem var(--font-body); border-bottom: 1px solid var(--border); white-space: nowrap; }
   .cdg h4 a { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.84rem; }
@@ -541,7 +540,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   .facts dt { font-size: 0.75rem; color: var(--muted); }
   .facts dd { margin: 0; font-weight: 600; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
 
-  .doll { position: relative; display: grid; grid-template-columns: 275px minmax(0, 480px) 275px; justify-content: center; padding: 18px 24px 20px; }
+  .doll { position: relative; display: grid; grid-template-columns: 238px minmax(0, 1fr) 238px; padding: 18px 24px 20px; }
   .doll .art { --base: 740px; --feet: 468px; position: absolute; inset: 0; pointer-events: none; }
   .doll .art::after { content: ''; position: absolute; left: 32%; right: 32%; top: calc(var(--feet) - 16px); height: 34px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.7), transparent); }
   .doll .art > img { --ih: calc(var(--base) * var(--s)); position: absolute; z-index: 1; max-width: none; height: var(--ih); width: calc(var(--ih) * 1.3333); left: calc(50% - var(--ih) * 1.3333 * var(--fx)); top: calc(var(--feet) - var(--ih) * var(--foot)); }
@@ -577,7 +576,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   .professions { position: relative; z-index: 2; }
   .professions h3, .panels h3 { margin: 0 0 8px; font: 700 0.9rem var(--font-body); letter-spacing: 0; color: var(--text); }
   .panels h3 { margin-bottom: 6px; }
-  .profs { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 12px 24px; }
+  .profs { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 12px 14px; }
   .profs + .profs { margin-top: 12px; }
   .prof { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; }
   .prof img { width: 38px; height: 38px; border-radius: 6px; border: 1px solid var(--border); }
@@ -590,6 +589,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   /* Side by side, the secondary ones are smaller. In one column (phones) they all match. */
   @media (min-width: 960px) {
     .profs + .profs { margin-top: 14px; }
+    .sec .prof { gap: 8px; }
     .sec .prof img { width: 28px; height: 28px; border-radius: 5px; }
     .sec .prof p { margin-top: 2px; font-size: 0.82rem; font-weight: 500; }
     .sec .bar { height: 22px; }
@@ -604,38 +604,25 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   .panels .th { color: var(--muted); font-size: 0.75rem; }
   .panels .th td { padding-block: 0; vertical-align: baseline; }
 
-  /* Room for a third column: cooldowns go on the right. */
-  @media (min-width: 1240px) {
-    .select { grid-template-columns: 270px minmax(0, 1fr); gap: 14px; }
-    .select:has(.tracked) { grid-template-columns: 270px minmax(0, 1fr) 256px; }
-    .select:has(.tracked) .stage :is(header, .doll, .professions, .panels section) { padding-inline: 18px; }
-    .select:has(.tracked) .doll { grid-template-columns: 238px minmax(0, 1fr) 238px; }
-    .select:has(.tracked) .stage header { gap: 16px; }
-    .select:has(.tracked) .iname { font-size: 0.8rem; }
-    .wow .cdc { font-size: 0.75rem; }
-    .cdt { font-size: 0.78rem; }
-  }
   /* The stats sit against the right edge, beside the name. The header keeps one height with or without
      a second line, so the gear and art stay put from one character to the next. */
-  @media (min-width: 1151px) {
+  @media (min-width: 1100px) {
     .stage header { flex-wrap: nowrap; min-height: 105px; }
     .facts { flex: none; }
     .facts dl { justify-content: flex-end; text-align: right; }
   }
-  /* Not enough: cooldowns go under the list. */
-  @media (min-width: 960px) and (max-width: 1239px) {
-    .select:has(.tracked) { grid-template: "s c" auto "t c" 1fr / 296px minmax(0, 1fr); }
-    .select:has(.tracked) .side { grid-area: s; }
-    .select:has(.tracked) .stage { grid-area: c; }
-    .select .tracked { grid-area: t; }
+  /* The list, with the cooldowns under it, is never taller than the open character: longer ones scroll.
+     Each takes what it needs, and when both are long they get half each. */
+  @media (min-width: 960px) {
+    .side { align-self: stretch; contain: size; display: grid; grid-auto-rows: minmax(0, max-content); gap: 16px; }
+    .list, .tracked { display: flex; flex-direction: column; }
   }
-  @media (min-width: 960px) and (max-width: 1239px) { .profs { column-gap: 14px; } .sec .prof { gap: 8px; } }
-  @media (max-width: 1150px) { .doll { grid-template-columns: 210px minmax(0, 1fr) 210px; } .stage header { flex-direction: column; gap: 6px; } }
+  @media (max-width: 1099px) { .doll { grid-template-columns: 210px minmax(0, 1fr) 210px; } .stage header { flex-direction: column; gap: 6px; } }
   @media (min-width: 960px) {
     /* A character's own cooldowns are only listed on phones; here they're in the cooldowns box. */
     .panels .own-cds, .panels:not(:has(section:not(.own-cds))) { display: none; }
     /* Where the gear columns are narrow, long names may reach a little over the art. */
-    .doll { --over: 0px; }
+    .doll { --over: 36px; }
     .gear:not(.weapons, .right) li { margin-right: calc(-1 * var(--over)); }
     .gear.right li { margin-left: calc(-1 * var(--over)); }
     /* The right side is mirrored: pictures against the edge. */
@@ -646,18 +633,16 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     /* Four weapons don't fit on one row. */
     .weapons:has(li:nth-child(4)) { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); }
   }
-  @media (min-width: 960px) and (max-width: 1239px) { .doll { --over: 42px; } .gear { --pic: 32px; --gap: 6px; } }
-  @media (min-width: 1240px) { .select:has(.tracked) .doll { --over: 36px; } }
+  @media (min-width: 960px) and (max-width: 1099px) { .doll { --over: 42px; } .gear { --pic: 32px; --gap: 6px; } }
 
   /* Phones and small tablets: the list first, and picking a character opens it in the list's place. */
   @media (max-width: 959px) {
     .select { display: block; margin-top: 14px; }
-    .select .stage, .opened .side, .opened .tracked { display: none; }
+    .select .stage, .opened .side { display: none; }
     .opened .stage { display: block; }
     /* Nothing is open while the list shows, so nothing is highlighted. */
     #view:not(.opened) :is(.pick, .cd):not(:hover) { background: none; }
     .select .tracked { margin-top: 14px; }
-    .list .scroll, .cd-scroll { max-height: none; }
     .list .pick, .cd { padding-block: 9px; }
     .stage .back { display: block; width: 100%; padding: 12px 16px; text-align: left; font-size: 0.88rem; font-weight: 600; color: var(--accent); border-bottom: 1px solid var(--border); }
     .stage .back:focus-visible, .stage .fold:focus-visible { outline-offset: -2px; }
