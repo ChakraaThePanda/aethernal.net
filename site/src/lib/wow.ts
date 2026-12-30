@@ -64,6 +64,11 @@ export function keyedGroups(roster: any[]): OwnerGroup<any>[] {
   });
 }
 
+// When a character was last played (0: not known). Their player's Relay often says so before Battle.net does.
+export const playedAt = (c: any): number => Math.max(c.lastLogin ?? 0, c.relay?.updated ?? 0);
+// Who a person shows as, and opens on: the character they played last (the first in their list if that's not known).
+export const lastPlayed = (chars: any[]) => chars.reduce((a, b) => (playedAt(b) > playedAt(a) ? b : a));
+
 export const classColor = (name: string) => CLASS_COLORS[name] ?? 'var(--text)';
 
 // Battle.net quality types and AzerothCore quality ids, both mapped to the --qN CSS variables.

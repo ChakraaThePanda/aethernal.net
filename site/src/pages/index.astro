@@ -7,7 +7,7 @@ import { AETHERNAL_ENABLED, aethernalApi, GAME_LABELS } from '../data/characters
 import { deckInfo } from '../lib/archidekt';
 import { recentRepos } from '../lib/github';
 import { loadModern } from '../lib/modern';
-import { cardDate, classColor, classIconUrl, ownerUrl, rulesetLabel } from '../lib/wow';
+import { cardDate, classColor, classIconUrl, ownerUrl, playedAt, rulesetLabel } from '../lib/wow';
 
 const PANEL = 'https://wow.aethernal.net';
 
@@ -18,7 +18,7 @@ const PANEL = 'https://wow.aethernal.net';
 // the character was last played.
 const modern = (loadModern()?.characters ?? [])
   .filter((c) => !c.error)
-  .sort((a, b) => (b.lastLogin ?? 0) - (a.lastLogin ?? 0));
+  .sort((a, b) => playedAt(b) - playedAt(a));
 const roster = AETHERNAL_ENABLED ? modern : modern.slice(0, 6);
 const gameLabel = (c: any) => GAME_LABELS[c.game as keyof typeof GAME_LABELS] ?? GAME_LABELS.modern;
 
@@ -81,12 +81,12 @@ const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { m
       )}
       <ul class:list={['roster', { all: !AETHERNAL_ENABLED }]}>
         {roster.map((c) => (
-          <li style={`--class: ${classColor(c.className)}`} data-played={c.lastLogin ?? 0}>
+          <li style={`--class: ${classColor(c.className)}`} data-played={playedAt(c)}>
             <img class="portrait" src={c.avatar ?? classIconUrl(c.className)} alt="" width="44" height="44" loading="lazy" />
             <span class="who">
               <a class="cname" href={ownerUrl(gameLabel(c), c.owner)}>{c.name}</a>
               <span class="sub">{c.level} {c.spec ? `${c.spec} ` : ''}{c.className}</span>
-              <span class="sub">{gameLabel(c)}{c.lastLogin ? <> · <span class="word">Last seen </span>{cardDate(c.lastLogin)}</> : null}</span>
+              <span class="sub">{gameLabel(c)}{playedAt(c) ? <> · <span class="word">Last seen </span>{cardDate(playedAt(c))}</> : null}</span>
             </span>
             <span class="tags">{rulesetLabel(c.ruleset) === 'Hardcore' && <span class="hardcore" title="Hardcore">HC</span>}{c.owner && <span class="owner-tag" data-owner={c.owner}>{c.owner}</span>}</span>
           </li>

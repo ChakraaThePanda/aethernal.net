@@ -41,7 +41,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
 </Base>
 
 <script>
-  import { cardDate, classColor, classIconUrl, cooldownLabel, groupTotals, iconUrl, keyedGroups, moneyParts, nameSlug as slug, placeUrl, playedLabel, qualityVar, raceLabel, rulesetLabel } from '../../lib/wow';
+  import { cardDate, classColor, classIconUrl, cooldownLabel, groupTotals, iconUrl, keyedGroups, lastPlayed, moneyParts, nameSlug as slug, placeUrl, playedAt, playedLabel, qualityVar, raceLabel, rulesetLabel } from '../../lib/wow';
 
   import { alertKey, alertsOn, onAllowed, refreshAlerts, RELAY, setAlert } from '../../lib/alerts';
 
@@ -73,8 +73,9 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   const coins = (copper: number, n = 3) => moneyParts(copper).slice(0, copper >= 1e7 ? 1 : n)
     .map((p) => `${n === 1 ? short(p.amount) : p.text}<img class="coin" src="${p.icon}" alt="${p.coin}">`).join(' ');
 
-  // What's open: a game, a person and one of their characters (by key; none = the first in the list).
+  // What's open: a game, a person and one of their characters (by key; none = the one picked this visit, or else played last).
   let game = games[0].dataset.game!, owner = '', who = '';
+  let auto = ''; // the character that opened by itself, if one did: it makes way when someone else is played
   let aethernal: any[] | null = null, unreachable = false; // fetched live, further down
   const roster = () => (game === 'aethernal' ? (!unreachable && aethernal) || [] : all.filter((c) => (c.game === 'forever') === (game === 'forever')));
   const groups = () => keyedGroups(roster());
@@ -163,7 +164,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     const facts = [[
       atCap(c) && c.mythicPlus?.value != null && ['Mythic+', `<span style="color:${esc(c.mythicPlus.color ?? '')}">${c.mythicPlus.value}</span>`],
       c.itemLevel && ['Item Level', c.itemLevel],
-      c.lastLogin && ['Last Seen', c.online ? '<span class="ok">Online</span>' : `<span title="${cardDate(c.lastLogin)}">${ago(c.lastLogin)}</span>`],
+      playedAt(c) && ['Last Seen', c.online ? '<span class="ok">Online</span>' : `<span title="${cardDate(playedAt(c))}">${ago(playedAt(c))}</span>`],
     ], [
       c.relay?.money != null && ['Gold', coins(c.relay.money, game === 'forever' ? 3 : 1)],
       c.relay?.seconds != null && ['Played', playedLabel(c.relay.seconds)],
@@ -237,7 +238,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     const t = groupTotals(g.chars);
     const total = (game !== 'forever' && t.money != null ? `<span>Total Gold <b>${coins(t.money, 1)}</b></span>` : '')
       + (t.seconds != null ? `<span>Total Played <b>${playedLabel(t.seconds)}</b></span>` : '');
-    return `<div class="select" data-owner="${esc(g.owner)}">
+    return `<div class="select">
       <div class="side"><nav class="list" aria-label="${esc(g.owner)}'s characters"><div class="scroll">${[...by].map(([name, list]) => `
         <h3><span>${esc(name)}</span><span class="gold">${game === 'forever' ? gold(list) : ''}</span></h3>
         ${list.map((x) => `<button type="button" class="pick" data-char="${esc(x.key)}" aria-current="${x === c}" style="--class:${classColor(x.className)}">
@@ -289,26 +290,30 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     const at = [...root.querySelectorAll(sel)].indexOf(el);
     return () => root.querySelectorAll<HTMLElement>(sel)[at]?.focus({ preventScroll: true });
   };
-  let shown = ''; // whose list is on screen, so it keeps its scroll position
+  let shown = '', shownChar = ''; // whose list is on screen, so it keeps its scroll position, and the character open in it
   const render = () => {
     const gs = groups();
-    const played = (x: any) => Math.max(...x.chars.map((c: any) => c.lastLogin ?? 0));
     // Nobody picked yet, or not someone who plays this game: open on the first person.
     const g = gs.find((x) => x.owner.toLowerCase() === owner.toLowerCase()) ?? gs[0];
     if (g?.owner.toLowerCase() !== owner.toLowerCase()) who = '';
     owner = g?.owner ?? '';
+    const picked = g?.chars.find((x: any) => x.key === places[game]?.picked?.[owner]);
+    if (who === auto && !picked && !phone.matches) who = '';
     games.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.game === game)));
     const refocus = keepFocus();
-    peopleBar.innerHTML = gs.map((x) => `<button type="button" data-pick="${esc(x.owner)}" data-owner="${esc(x.owner)}" aria-pressed="${x === g}">
-      <img src="${esc(face(x.chars[0]))}" alt=""><span>${esc(x.owner)}</span>${played(x) ? `<small>${ago(played(x)).replace(' months', ' mo')}</small>` : ''}</button>`).join('');
+    peopleBar.innerHTML = gs.map((x) => {
+      const last = lastPlayed(x.chars);
+      return `<button type="button" data-pick="${esc(x.owner)}" aria-pressed="${x === g}" style="--class:${classColor(last.className)}">
+      <img src="${esc(face(last))}" alt=""><span>${esc(x.owner)}</span>${playedAt(last) ? `<small>${ago(playedAt(last)).replace(' months', ' mo')}</small>` : ''}</button>`;
+    }).join('');
     const scroll = view.querySelector('.scroll')?.scrollTop ?? 0, cdScroll = view.querySelector('.cd-scroll')?.scrollTop ?? 0, same = shown === `${game} ${owner}`;
     shown = `${game} ${owner}`;
     const found = g?.chars.find((x: any) => x.key === who) ?? g?.chars.find((x: any) => slug(x.name) === who);
-    const c = found ?? g?.chars[0];
+    const c = found ?? picked ?? (g && lastPlayed(g.chars));
     // Someone is always open on a wide screen, so the address names them; phones have the list on its own too.
     // A link to someone missing from this refresh keeps their name, so it works again once they're back.
     if (found) who = found.key;
-    else if (!who && c && !phone.matches) who = c.key;
+    else if (!who && c && !phone.matches) who = auto = c.key;
     document.title = `${c?.name ?? 'WoW Characters'} · Aethernal`;
     view.innerHTML = g ? person(g, c) : `<p class="panel empty muted">${game === 'aethernal'
       ? (unreachable ? 'The Aethernal server is unreachable right now. It may be offline for maintenance.' : aethernal ? 'No characters to show yet.' : 'Contacting the realm…')
@@ -322,7 +327,9 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     // The open character's line is always in view in a long list.
     const line = box?.querySelector<HTMLElement>('[aria-current="true"]');
     if (box && same) box.scrollTop = scroll;
-    else if (box && line) box.scrollTop = line.getBoundingClientRect().top - box.getBoundingClientRect().top - (box.clientHeight - line.offsetHeight) / 2;
+    const out = box && line && (line.getBoundingClientRect().top < box.getBoundingClientRect().top || line.getBoundingClientRect().bottom > box.getBoundingClientRect().bottom);
+    if (box && line && (!same || (out && line.dataset.char !== shownChar))) box.scrollTop += line.getBoundingClientRect().top - box.getBoundingClientRect().top - (box.clientHeight - line.offsetHeight) / 2;
+    shownChar = line?.dataset.char ?? '';
     const cdBox = view.querySelector('.cd-scroll');
     if (cdBox && same) cdBox.scrollTop = cdScroll;
     refocus();
@@ -343,19 +350,28 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     const from = location.hash.slice(1) || location.pathname.replace(/^\/wow\/?/, '');
     try { return decodeURIComponent(from).toLowerCase().split(/[+&,/]/).filter(Boolean); } catch { return []; /* damaged link */ }
   };
-  // Where you were in each game, and with each person (`picked`), for this visit: switching games or people,
-  // or leaving the page and coming back, returns there.
-  const PLACES = 'wow-places';
+  // Where you were in each game, and the character chosen for each person (`picked`), for this visit: switching
+  // games or people, or leaving the page and coming back, returns there. Only a choice made in the list counts
+  // as picked; everyone else opens on the character they're shown as.
+  const PLACES = 'wow-visit';
   const places: Record<string, any> = load(session, PLACES) ?? {};
   const remember = () => {
     if (!owner) return;
-    const picked = { ...places[game]?.picked, ...(who && { [owner]: who }) };
     places.last = game;
-    places[game] = { owner, who, picked };
+    places[game] = { ...places[game], owner, who };
     save(session, PLACES, places);
   };
+  const pick = (key: string) => { who = key; auto = ''; places[game] = { ...places[game], picked: { ...places[game]?.picked, [owner]: key } }; };
   // A game not visited yet opens on the same person.
-  const visit = (g: string) => { game = g; ({ owner, who } = places[g] ?? { owner, who: '' }); places.last = g; save(session, PLACES, places); };
+  const visit = (g: string) => {
+    game = g;
+    auto = '';
+    ({ owner, who } = places[g] ?? { owner, who: '' });
+    // Someone who only opened by themselves makes way for whoever was played since.
+    if (who !== places[g]?.picked?.[owner]) who = '';
+    places.last = g;
+    save(session, PLACES, places);
+  };
   // Opens what the address names. The game can be left out: #will.
   // Says whether the person was found.
   const read = () => {
@@ -363,13 +379,15 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     const inGame = parts.find((p) => games.some((b) => b.dataset.game === p));
     [owner = '', who = ''] = parts.filter((p) => p !== inGame);
     const wanted = owner;
+    auto = history.state?.auto ? who : '';
     // Without a game: the first one the person plays.
     game = inGame ?? games.map((b) => b.dataset.game!).find((g) => { game = g; return owner && groups().some((x) => x.owner.toLowerCase() === owner); }) ?? games[0].dataset.game!;
     render();
     remember();
     return !wanted || owner.toLowerCase() === wanted;
   };
-  const go = (replace = false) => { render(); history[replace ? 'replaceState' : 'pushState'](null, '', url()); remember(); };
+  const state = () => ({ auto: Boolean(who) && who === auto });
+  const go = (replace = false) => { render(); history[replace ? 'replaceState' : 'pushState'](state(), '', url()); remember(); };
 
   // Phones show one thing at a time: the person's list, then the character. Each opens at its top,
   // and going back to a list returns to the same spot in it.
@@ -412,8 +430,8 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     if (b.dataset.alert) toggleAlert(findAlert(b.dataset.alert));
     else if (b.dataset.cd) { if (!expanded.delete(b.dataset.cd)) expanded.add(b.dataset.cd); const cd = b.dataset.cd; render(); view.querySelector<HTMLElement>(`[data-cd="${CSS.escape(cd)}"]`)?.focus({ preventScroll: true }); }
     else if (b.dataset.game) { if (b.dataset.game !== game) { visit(b.dataset.game); go(); jump(0); } }
-    else if (b.dataset.pick != null) { owner = b.dataset.pick; who = phone.matches ? '' : places[game]?.picked?.[owner] ?? ''; listY = 0; go(); jump(0); }
-    else if (b.dataset.char) { if (!who) listY = scrollY; who = b.dataset.char; go(); jump(0); if (phone.matches) view.querySelector<HTMLElement>('.back')?.focus({ preventScroll: true }); }
+    else if (b.dataset.pick != null) { owner = b.dataset.pick; who = ''; listY = 0; go(); jump(0); }
+    else if (b.dataset.char) { if (!who) listY = scrollY; pick(b.dataset.char); go(); jump(0); if (phone.matches) view.querySelector<HTMLElement>('.back')?.focus({ preventScroll: true }); }
     else if (b.dataset.fold) {
       const open = !opened.delete(b.dataset.fold);
       if (open) opened.add(b.dataset.fold);
@@ -434,16 +452,18 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     if (!next) return;
     // On phones it only moves along the list; Enter opens. One Back leaves the list however far it went.
     next.focus({ preventScroll: true });
-    if (!phone.matches) { who = next.dataset.char!; go(true); }
+    if (!phone.matches) { pick(next.dataset.char!); go(true); }
     (document.activeElement as HTMLElement).scrollIntoView({ block: 'nearest' });
   });
-  window.addEventListener('popstate', read);
+  // Back to another of a person's characters makes that one the pick.
+  window.addEventListener('popstate', () => { const found = read(); if (places[game]?.picked?.[owner] && groups().some((g) => g.owner === owner && g.chars.some((c) => c.key === who))) pick(who); settle(found); });
+  // The address (and what's remembered) follows what's on screen, so Back always has a real place to return to.
+  // A link to someone not found yet stays as it is until the Aethernal server has answered: they may only play there.
+  const settle = (found = false) => { if (owner && (found || !live || aethernal)) { history.replaceState(state(), '', url()); remember(); } };
   const open = () => {
     let found = true;
     if (!named().length && games.some((b) => b.dataset.game === places.last)) { visit(places.last); render(); } else found = read();
-    // So Back always has a real place to return to. A link to someone not found yet stays as it is until
-    // the Aethernal server has answered: they may only play there.
-    if (owner && (found || !live || aethernal)) history.replaceState(null, '', url());
+    settle(found);
   };
   open();
   refreshAlerts();
@@ -463,7 +483,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
         c.relay = { guid: p.guid, seconds: p.played, money: p.money, cooldowns: p.cooldowns ?? [], updated: p.updated * 1000 };
         changed = true;
       }
-      if (changed) render();
+      if (changed) { render(); settle(); }
     } catch { /* what came with the page stays */ }
   };
   refreshRelay();
@@ -472,10 +492,10 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   // Aethernal: fetched live from the account panel's public API, and shown like the others. The server
   // has no character pictures. There's no button for it while the server is switched off (AETHERNAL_ENABLED).
   const ARMORY = 'https://wow.aethernal.net/armory';
-  const fromServer = (c: any) => {
+  const fromServer = (c: any, now: number) => {
     const used: Record<string, number> = {};
     return {
-      ...c, realm: c.hardcore ? 'Hardcore' : 'Aethernal', lastLogin: c.online ? Date.now() : c.lastSeen ? +new Date(c.lastSeen) : null,
+      ...c, realm: c.hardcore ? 'Hardcore' : 'Aethernal', lastLogin: c.online ? now : c.lastSeen ? +new Date(c.lastSeen) : null,
       profileUrl: `${ARMORY}/character/${encodeURIComponent(c.name)}`, guildUrl: c.guild ? `${ARMORY}/guild/${encodeURIComponent(c.guild)}` : null,
       relay: c.playedSeconds ? { seconds: c.playedSeconds, money: null, cooldowns: [] } : null,
       professions: (c.professions ?? []).map((p: any) => ({ ...p, secondary: ['Cooking', 'First Aid', 'Fishing'].includes(p.name) })),
@@ -497,7 +517,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
         const res = await fetch(live.dataset.api!);
         if (!res.ok) throw new Error(String(res.status));
         const data = await res.json();
-        aethernal = data.characters.map(fromServer);
+        aethernal = data.characters.map((c: any) => fromServer(c, loadedAt));
         realm = data.realm;
       } catch { /* shown as unreachable */ }
       unreachable = !realm;
@@ -506,7 +526,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
       dot.classList.toggle('on', Boolean(realm?.online));
       live.title = `Aethernal server: ${!realm ? 'Unreachable' : realm.online ? `Online · ${realm.playersOnline} playing` : 'Offline'}`;
       // A link to someone here can only be followed once the characters are in.
-      if (realm && back) open(); else if (game === 'aethernal') render();
+      if (realm && back) open(); else if (game === 'aethernal') { render(); settle(); }
     };
     refresh();
     // Every minute, but only while the page is visible; coming back to it refreshes at once if that's overdue.
@@ -530,15 +550,15 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   .realm-dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #ff6b6f; }
   .realm-dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
 
-  /* A face per person. */
+  /* A face per person, in the class color of the character shown. */
   .people { display: flex; gap: 2px; margin: 18px 0 0; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, transparent, #000 var(--left, 0px), #000 calc(100% - var(--right, 0px)), transparent); }
-  .people button { flex: 0 0 var(--tile, 74px); min-width: 0; padding: 6px 3px 4px; border-radius: 8px; font: 600 0.78rem var(--font-body); color: var(--owner, var(--text)); opacity: 0.65; }
+  .people button { flex: 0 0 var(--tile, 74px); min-width: 0; padding: 6px 3px 4px; border-radius: 8px; font: 600 0.78rem var(--font-body); color: var(--class); opacity: 0.65; }
   .people button:hover, .people button[aria-pressed="true"] { opacity: 1; }
-  .people button[aria-pressed="true"] { background: color-mix(in srgb, var(--owner, var(--accent)) 20%, transparent); }
+  .people button[aria-pressed="true"] { background: color-mix(in srgb, var(--class) 20%, transparent); }
   .people button:focus-visible { outline-offset: -2px; }
   .people span, .people small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .people small { font-size: 0.68rem; font-weight: 400; line-height: 1.4; color: var(--muted); }
-  .people img { width: 44px; height: 44px; margin: 0 auto 3px; border-radius: 50%; border: 2px solid var(--owner, var(--border)); }
+  .people img { width: 44px; height: 44px; margin: 0 auto 3px; border-radius: 50%; border: 2px solid var(--class); }
 
   /* One person: their characters, the one that's open, and their cooldowns if they have any. The page
      keeps one width, so the list never moves between people. */

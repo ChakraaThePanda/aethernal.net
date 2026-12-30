@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { GAME_LABELS } from '../data/characters';
-import { keyedGroups, nameSlug } from './wow';
+import { keyedGroups, lastPlayed, nameSlug } from './wow';
 
 // Written by scripts/fetch-modern.mjs during the deploy workflow; missing when running locally
 // without Battle.net credentials. Resolved from the project root because import.meta.url points
@@ -13,7 +13,7 @@ export function loadModern(): { characters: any[] } | null {
 
 // Every place on the WoW page with a link of its own: each game, each person in it, and each of their
 // characters. `path` is the link without /wow/ (the same as placeUrl makes), e.g. "forever/will/selven-iam".
-// `c` is who it shows (a person's link: their first character) and `card` the path of that character's picture.
+// `c` is who it shows (a person's link: the one they played last) and `card` the path of that character's picture.
 // Someone Battle.net didn't return this time keeps their page, without those, so links to them still work.
 export function places(): { path: string; c?: any; card?: string }[] {
   const listed = loadModern()?.characters ?? [];
@@ -24,7 +24,7 @@ export function places(): { path: string; c?: any; card?: string }[] {
     return [{ path: root }, ...keyedGroups(roster).flatMap(({ owner, chars }) => {
       const person = `${root}/${owner.toLowerCase()}`;
       const own = chars.map((c) => ({ path: `${person}/${c.key}`, c, card: `${person}/${c.key}` }));
-      return [{ ...own[0], path: person }, ...own];
+      return [{ ...own[chars.indexOf(lastPlayed(chars))], path: person }, ...own];
     })];
   });
   const missing = listed.filter((c) => c.error).flatMap((c) => {

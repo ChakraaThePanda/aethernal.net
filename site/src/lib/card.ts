@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { Resvg } from '@resvg/resvg-js';
 import sharp from 'sharp';
 import { GAME_LABELS } from '../data/characters';
-import { cardDate, classColor, classIconUrl, moneyParts, playedLabel, raceLabel, rulesetLabel } from './wow';
+import { cardDate, classColor, classIconUrl, moneyParts, playedAt, playedLabel, raceLabel, rulesetLabel } from './wow';
 
 // From the project root, like in modern.ts.
 const ASSETS = `${process.cwd()}/src/assets/card`;
@@ -70,7 +70,7 @@ async function draw(c: any) {
   type Part = { text: string; icon?: string };
   const { money, seconds } = c.relay ?? {};
   const facts: [string, Part[]][] = [];
-  if (c.lastLogin) facts.push(['Last Seen', [{ text: cardDate(c.lastLogin) }]]);
+  if (playedAt(c)) facts.push(['Last Seen', [{ text: cardDate(playedAt(c)) }]]);
   if (money != null) facts.push(['Gold', moneyParts(money).slice(0, money >= 1e7 ? 1 : 3).map((p) => ({ text: p.text, icon: coin[p.coin] }))]);
   if (seconds != null) facts.push(['Played', [{ text: playedLabel(seconds) }]]);
   const value: Style = { size: 48, weight: 700 }, label: Style = { size: 30, fill: MUTED }, COIN = 30;
