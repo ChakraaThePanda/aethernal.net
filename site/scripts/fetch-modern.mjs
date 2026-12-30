@@ -10,7 +10,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { prepareRender } from './render-figure.mjs';
-import { loadPlayed } from './played.mjs';
+import { loadRelay } from './relay.mjs';
 
 const ROOT = new URL('..', import.meta.url);
 const OUT_DIR = new URL('src/data/generated/', ROOT);
@@ -40,14 +40,14 @@ function loadCharacterList() {
     .filter((c) => c.name && (c.realm || c.game === 'forever'));
 }
 
-// The keys allowed to send /played times (playedKeys in characters.ts), as { owner, key }. A list
+// The keys allowed to send /played times (relayKeys in characters.ts), as { owner, key }. A list
 // that doesn't read cleanly stops the deploy: published without its keys, every saved time would
 // be dropped for good.
-function loadPlayedKeys() {
-  const block = charactersSrc.match(/playedKeys[^=]*=\s*\[([\s\S]*?)\];/)?.[1];
-  if (block === undefined) throw new Error('Could not find playedKeys in characters.ts');
+function loadRelayKeys() {
+  const block = charactersSrc.match(/relayKeys[^=]*=\s*\[([\s\S]*?)\];/)?.[1];
+  if (block === undefined) throw new Error('Could not find relayKeys in characters.ts');
   const keys = [...block.matchAll(/\{\s*owner:\s*'([^']+)',\s*key:\s*'([^']+)'\s*\}/g)].map(([, owner, key]) => ({ owner, key }));
-  if (keys.length !== (block.match(/\{/g) ?? []).length) throw new Error("Each playedKeys line must read { owner: '...', key: '...' }");
+  if (keys.length !== (block.match(/\{/g) ?? []).length) throw new Error("Each relayKeys line must read { owner: '...', key: '...' }");
   return keys;
 }
 
@@ -79,14 +79,14 @@ function makeApi(token, region, namespace) {
   };
 }
 
-// /played times, money and profession cooldowns sent from players' PCs (see scripts/played.mjs).
+// /played times, money and profession cooldowns sent from players' PCs (see scripts/relay.mjs).
 // The game only tells a character its own playtime, so the API has none. Matched by character id
 // (the end of the in-game GUID, in hex, is the profile's id), and only from a key that belongs to
 // the character's owner.
-const playedList = await loadPlayed(loadPlayedKeys(), new URL('public/played.json', ROOT));
+const relayList = await loadRelay(loadRelayKeys(), new URL('public/relay.json', ROOT));
 
-function findPlayed(c, profile) {
-  const p = playedList.find((p) => p.owner === c.owner && p.game === (c.game || 'modern')
+function findRelay(c, profile) {
+  const p = relayList.find((p) => p.owner === c.owner && p.game === (c.game || 'modern')
     && parseInt(p.guid.split('-').pop(), 16) === profile.id);
   if (!p || (p.played == null && p.money == null && !p.cooldowns?.length)) return null;
   return { seconds: p.played ?? null, money: p.money ?? null, cooldowns: p.cooldowns ?? [], updated: p.updated * 1000 };
@@ -426,7 +426,7 @@ async function fetchCharacter(api, c) {
     guildUrl: guildUrl(c, profile.guild),
     itemLevel: profile.equipped_item_level ?? profile.average_item_level ?? null,
     lastLogin: profile.last_login_timestamp ?? null,
-    played: findPlayed(c, profile),
+    relay: findRelay(c, profile),
     avatar,
     render: art?.render ?? original,
     original, // for pages opened before a later deploy replaced our copy

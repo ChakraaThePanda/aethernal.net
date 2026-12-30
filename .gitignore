@@ -7,7 +7,7 @@ site/src/data/generated/
 .env.example
 
 # Built during the deploy workflow
-site/public/played.json
+site/public/relay.json
 site/public/renders/
 site/public/AethernalRelay.zip
 site/public/AethernalPlayed.zip

@@ -97,8 +97,8 @@ export const SD_OWNERS = ['Will'];
 // name. A key only counts for that owner's characters, and deleting its line stops (and removes)
 // its times. Keys are safe to publish.
 // Read by scripts/fetch-modern.mjs during each deploy.
-export interface PlayedKey { owner: string; key: string }
-export const playedKeys: PlayedKey[] = [
+export interface RelayKey { owner: string; key: string }
+export const relayKeys: RelayKey[] = [
   { owner: 'Pat', key: 'ELacAzz0QCCQu63BTt5eucpjEBBTyLC7EaZhpq9gseqA5Gta2Om/Qfdf+MgF3NRPDUgelP9hcUMp1H7RioCumA==' },
   { owner: 'Will', key: 'w4DhcwuAn1o70rJoCS1yslI5jRJ9gruVsL5aGEdgaDN/nBCX3DL10syiDt4mPE95WtCZmJq1daNejm/RfuCQeg==' },
   { owner: 'Mimi', key: 'LLBsizVnLMKngGwVWZ8ODnu+9fsxR/KvYyp0+3Tk6kPhD7LS0V4kyASJlmx+z7qcMgOoU7R4jZLn+G9wU5jvGQ==' },

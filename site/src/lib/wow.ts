@@ -143,15 +143,15 @@ const FACTIONS = [
   { type: 'ALLIANCE', name: 'Alliance', icon: `${ICONS}/ui_alliance_7legionmedal.jpg` },
   { type: 'HORDE', name: 'Horde', icon: `${ICONS}/ui_hordeicon.jpg` },
 ];
-type Shared = { faction?: string | null; played?: { seconds: number | null; money: number | null } | null };
+type Shared = { faction?: string | null; relay?: { seconds: number | null; money: number | null } | null };
 export function groupTotals(chars: Shared[]) {
   const sum = (values: (number | null | undefined)[]) => {
     const shared = values.filter((v) => v != null);
     return shared.length ? shared.reduce((a, b) => a + b, 0) : null;
   };
-  const money = (list: Shared[]) => sum(list.map((c) => c.played?.money));
+  const money = (list: Shared[]) => sum(list.map((c) => c.relay?.money));
   return {
-    seconds: sum(chars.map((c) => c.played?.seconds)),
+    seconds: sum(chars.map((c) => c.relay?.seconds)),
     money: money(chars),
     factions: FACTIONS.flatMap((f) => {
       const total = money(chars.filter((c) => c.faction === f.type));

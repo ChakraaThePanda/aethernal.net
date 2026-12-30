@@ -134,8 +134,8 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   const panels = (c: any) => {
     const out: string[] = [];
     const now = Date.now() / 1000;
-    const ready = (c.played?.cooldowns ?? []).filter((d: any) => d.ready <= now).length;
-    if (c.played?.cooldowns?.length) out.push(`<section class="own-cds ${folded('Cooldowns')}">${fold('Cooldowns', ready ? `<span class="ok">${ready} Ready</span>` : '')}<h3>Cooldowns</h3><table>${c.played.cooldowns.map((d: any) =>
+    const ready = (c.relay?.cooldowns ?? []).filter((d: any) => d.ready <= now).length;
+    if (c.relay?.cooldowns?.length) out.push(`<section class="own-cds ${folded('Cooldowns')}">${fold('Cooldowns', ready ? `<span class="ok">${ready} Ready</span>` : '')}<h3>Cooldowns</h3><table>${c.relay.cooldowns.map((d: any) =>
       `<tr><td>${cdLink(d)}</td><td data-ready="${d.ready}" class="${d.ready <= now ? 'ok' : ''}">${cooldownLabel(d.ready - now)}</td></tr>`).join('')}</table></section>`);
     if (atCap(c) && c.mythicPlus?.runs?.length) out.push(`<section class="${folded('Mythic+')}">${fold('Mythic+')}<h3>Mythic+</h3><table>${c.mythicPlus.runs.map((r: any) =>
       `<tr><td>${esc(r.dungeon)}</td><td>${r.level ? `+${r.level}` : '–'}</td><td style="color:${esc(r.color ?? '')}">${r.rating ?? '–'}</td></tr>`).join('')}</table></section>`);
@@ -152,8 +152,8 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
       c.itemLevel && ['Item Level', c.itemLevel],
       c.lastLogin && ['Last Seen', c.online ? '<span class="ok">Online</span>' : `<span title="${cardDate(c.lastLogin)}">${ago(c.lastLogin)}</span>`],
     ], [
-      c.played?.money != null && ['Gold', coins(c.played.money, game === 'forever' ? 3 : 1)],
-      c.played?.seconds != null && ['Played', playedLabel(c.played.seconds)],
+      c.relay?.money != null && ['Gold', coins(c.relay.money, game === 'forever' ? 3 : 1)],
+      c.relay?.seconds != null && ['Played', playedLabel(c.relay.seconds)],
     ]].map((line) => line.filter(Boolean)).filter((line) => line.length) as [string, any][][];
     const weapons = gear(c, ['Main Hand', 'Off Hand', 'Ranged', 'Ammo']);
     return `<article class="stage" style="--class:${classColor(c.className)}">
@@ -182,7 +182,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   const expanded = new Set<string>();
   const tracked = (g: any, c: any) => {
     const now = Date.now() / 1000;
-    const list = g.chars.flatMap((x: any) => (x.played?.cooldowns ?? []).map((d: any) => ({ ...d, x })))
+    const list = g.chars.flatMap((x: any) => (x.relay?.cooldowns ?? []).map((d: any) => ({ ...d, x })))
       .sort((a: any, b: any) => Math.max(a.ready, now) - Math.max(b.ready, now) || a.name.localeCompare(b.name));
     if (!list.length) return '';
     const ready = list.filter((d: any) => d.ready <= now).length;
@@ -411,7 +411,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     return {
       ...c, realm: c.hardcore ? 'Hardcore' : 'Aethernal', lastLogin: c.online ? Date.now() : c.lastSeen ? +new Date(c.lastSeen) : null,
       profileUrl: `${ARMORY}/character/${encodeURIComponent(c.name)}`, guildUrl: c.guild ? `${ARMORY}/guild/${encodeURIComponent(c.guild)}` : null,
-      played: c.playedSeconds ? { seconds: c.playedSeconds, money: null, cooldowns: [] } : null,
+      relay: c.playedSeconds ? { seconds: c.playedSeconds, money: null, cooldowns: [] } : null,
       professions: (c.professions ?? []).map((p: any) => ({ ...p, secondary: ['Cooking', 'First Aid', 'Fishing'].includes(p.name) })),
       equipment: (c.equipment ?? []).map((i: any) => {
         // The server says Shoulder, Finger and Trinket where Battle.net says Shoulders, Ring 1 and Trinket 1.

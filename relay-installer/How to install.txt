@@ -1,0 +1,25 @@
+Aethernal.net Relay shows your /played time on your character cards at aethernal.net, plus
+anything else you choose to share.
+
+1. Extract this zip, then double-click Install.cmd.
+2. It shows a key and copies it for you. Send that key to Pat.
+3. Play as usual. Your time shows on the site within about 15 minutes after you log out.
+
+Only your time played is shared at first. To share more, such as your money, open
+Options > AddOns > Aethernal.net Relay in game. You can also add it to the minimap's addon menu
+there.
+
+Works With Profession Cooldowns (WoW Forever)
+Relay can also show your profession cooldowns on the site, using my Profession Cooldowns addon:
+1. Download it from
+   https://github.com/ChakraaThePanda/WorldofWarcraft-Addons/releases/download/downloads/ProfessionCooldowns.zip
+2. Extract it into World of Warcraft\_forever_\Interface\AddOns, then restart the game.
+3. Turn on Share Profession Cooldowns in Options > AddOns > Aethernal.net Relay. The option only
+   appears while Profession Cooldowns is enabled.
+
+To remove it, double-click Uninstall.cmd. Your details stop updating on the site.
+
+Updating from an older version? Close WoW, then run Install.cmd from this zip. It keeps your
+settings and your key, so there is nothing to send again.
+
+The latest version is always at https://aethernal.net/AethernalRelay.zip

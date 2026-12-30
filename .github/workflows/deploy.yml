@@ -39,7 +39,7 @@ jobs:
           BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
       # The Aethernal.net Relay installer, downloadable from the site at /AethernalRelay.zip (not
       # linked anywhere). /AethernalPlayed.zip, its name from before, stays for links already shared.
-      - run: cd ../played-installer && zip -qr ../site/public/AethernalRelay.zip . && cp ../site/public/AethernalRelay.zip ../site/public/AethernalPlayed.zip
+      - run: cd ../relay-installer && zip -qr ../site/public/AethernalRelay.zip . && cp ../site/public/AethernalRelay.zip ../site/public/AethernalPlayed.zip
       - run: npm run build
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

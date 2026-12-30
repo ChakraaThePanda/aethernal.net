@@ -67,7 +67,7 @@ async function draw(c: any) {
 
   // Along the bottom. The date, not "Today": the picture stays in the chat after that.
   type Part = { text: string; icon?: string };
-  const { money, seconds } = c.played ?? {};
+  const { money, seconds } = c.relay ?? {};
   const facts: [string, Part[]][] = [];
   if (c.lastLogin) facts.push(['Last Seen', [{ text: cardDate(c.lastLogin) }]]);
   if (money != null) facts.push(['Gold', moneyParts(money).slice(0, money >= 1e7 ? 1 : 3).map((p) => ({ text: p.text, icon: coin[p.coin] }))]);

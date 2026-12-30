@@ -15,10 +15,11 @@
 param([switch]$PublicKey)
 $ErrorActionPreference = 'Stop'
 
-# Public message relay the site reads from (scripts/played.mjs uses the same topic).
-$Topic = 'https://ntfy.sh/aethernal-played-f2a58ba9e3'
-$KeyName = 'AethernalPlayed'
-$Dir = Join-Path $env:LOCALAPPDATA 'AethernalPlayed'
+# Public message relay the site reads from (scripts/relay.mjs uses the same topic).
+$Topic = 'https://ntfy.sh/aethernal-relay-f2a58ba9e3'
+$KeyName = 'AethernalRelay'
+$OldKeyName = 'AethernalPlayed' # from before the rename: Windows can't rename a key, so it stays in use
+$Dir = Join-Path $env:LOCALAPPDATA 'AethernalRelay'
 $LastFile = Join-Path $Dir 'last-sent.txt'
 $LogFile = Join-Path $Dir 'sync.log'
 # Game folders, and the section of the site their characters show in.
@@ -28,7 +29,7 @@ Add-Type -AssemblyName System.Core
 $Cng = [Security.Cryptography.CngKey]
 
 function Get-SigningKey {
-  if ($Cng::Exists($KeyName)) { return $Cng::Open($KeyName) }
+  foreach ($name in $KeyName, $OldKeyName) { if ($Cng::Exists($name)) { return $Cng::Open($name) } }
   # Saved under this Windows account; Windows refuses to export the private half.
   $Cng::Create([Security.Cryptography.CngAlgorithm]::ECDsaP256, $KeyName,
     (New-Object Security.Cryptography.CngKeyCreationParameters))
@@ -66,7 +67,7 @@ function Get-PlayedTimes($wow) {
     $game = $Flavors[$folder]
     $accounts = Get-ChildItem (Join-Path $wow "$folder\WTF\Account") -Directory -ErrorAction SilentlyContinue
     foreach ($account in $accounts) {
-      $file = Join-Path $account.FullName 'SavedVariables\AethernalPlayed.lua'
+      $file = Join-Path $account.FullName 'SavedVariables\AethernalRelay.lua'
       if (-not (Test-Path $file)) { continue }
       # The game writes each character as  ["Player-..."] = { ["field"] = value, ... },  in UTF-8
       # (cooldown names can have accents).
@@ -108,7 +109,7 @@ function Test-Playing { [bool](Get-Process -Name 'Wow' -ErrorAction SilentlyCont
 # Changes whenever the game writes one of the files Get-PlayedTimes reads.
 function Get-SaveStamp($wow) {
   $files = $Flavors.Keys | Sort-Object | ForEach-Object {
-    Get-Item (Join-Path $wow "$_\WTF\Account\*\SavedVariables\AethernalPlayed.lua") -ErrorAction SilentlyContinue
+    Get-Item (Join-Path $wow "$_\WTF\Account\*\SavedVariables\AethernalRelay.lua") -ErrorAction SilentlyContinue
   }
   @($files | ForEach-Object { "$($_.FullName) $($_.LastWriteTimeUtc.Ticks) $($_.Length)" }) -join '|'
 }

@@ -1,11 +1,9 @@
 -- Remembers each character's /played time, and its money if the player chose to share it, so
 -- aethernal.net can show them. The game only tells the logged-in character its own playtime, so
 -- this asks quietly on entering the world and adds the session at logout.
--- The game writes AethernalPlayedDB to disk on logout or /reload; the installer's sync script sends it.
--- What to share is picked in the game's AddOns options (AethernalPlayedSettings, for the whole account).
+-- The game writes AethernalRelayDB to disk on logout or /reload; the installer's sync script sends it.
+-- What to share is picked in the game's AddOns options (AethernalRelaySettings, for the whole account).
 -- With the Profession Cooldowns addon also enabled, the cooldowns it shows can be shared too.
--- Shown in game as "Aethernal.net Relay"; the folder, saved variables and key keep the original
--- AethernalPlayed name so existing installs keep their data and key.
 
 local ADDON = ...
 local TITLE = "Aethernal.net Relay"
@@ -41,16 +39,16 @@ end
 -- Writes what this character shares. A field left out clears it on the site. If the game never
 -- answered this session, the last known time stands.
 local function save()
-  AethernalPlayedDB = AethernalPlayedDB or {}
+  AethernalRelayDB = AethernalRelayDB or {}
   local guid = UnitGUID("player")
-  local old = AethernalPlayedDB[guid]
+  local old = AethernalRelayDB[guid]
   local entry = { name = UnitName("player"), updated = time() }
-  if AethernalPlayedSettings.played then
+  if AethernalRelaySettings.played then
     entry.played = played and math.floor(played + GetTime() - at) or (old and old.played)
   end
-  if AethernalPlayedSettings.money then entry.money = money or (old and old.money) end
-  if AethernalPlayedSettings.cooldowns then entry.cooldowns = cooldowns(guid) end
-  AethernalPlayedDB[guid] = entry
+  if AethernalRelaySettings.money then entry.money = money or (old and old.money) end
+  if AethernalRelaySettings.cooldowns then entry.cooldowns = cooldowns(guid) end
+  AethernalRelayDB[guid] = entry
 end
 
 -- Chat frames print the answer, so they stop listening until it arrives (or 10 seconds pass).
@@ -79,7 +77,7 @@ end
 -- opens the options.
 local entry = {
   text = TITLE,
-  icon = "Interface\\AddOns\\AethernalPlayed\\icon",
+  icon = "Interface\\AddOns\\AethernalRelay\\icon",
   notCheckable = true,
   func = openOptions,
 }
@@ -100,8 +98,8 @@ local function createOptions()
   if not (Settings and Settings.RegisterVerticalLayoutCategory) then return end
   local category = Settings.RegisterVerticalLayoutCategory(TITLE)
   local function checkbox(key, label, tooltip)
-    local setting = Settings.RegisterAddOnSetting(category, "AethernalPlayed_" .. key, key,
-      AethernalPlayedSettings, "boolean", label, DEFAULTS[key])
+    local setting = Settings.RegisterAddOnSetting(category, "AethernalRelay_" .. key, key,
+      AethernalRelaySettings, "boolean", label, DEFAULTS[key])
     Settings.CreateCheckbox(category, setting, tooltip)
     return setting
   end
@@ -131,12 +129,12 @@ frame:RegisterEvent("PLAYER_LOGOUT")
 frame:SetScript("OnEvent", function(_, event, ...)
   if event == "ADDON_LOADED" then
     if ... ~= ADDON then return end
-    AethernalPlayedSettings = AethernalPlayedSettings or {}
+    AethernalRelaySettings = AethernalRelaySettings or {}
     for key, value in pairs(DEFAULTS) do
-      if AethernalPlayedSettings[key] == nil then AethernalPlayedSettings[key] = value end
+      if AethernalRelaySettings[key] == nil then AethernalRelaySettings[key] = value end
     end
     createOptions()
-    showInMinimapMenu(AethernalPlayedSettings.minimap)
+    showInMinimapMenu(AethernalRelaySettings.minimap)
     frame:UnregisterEvent("ADDON_LOADED")
   elseif event == "PLAYER_MONEY" then
     money = GetMoney()
