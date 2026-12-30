@@ -30,10 +30,17 @@ async function figureBox(image) {
   return { top: share(top / h), height: share((bottom + 1 - top) / h), centerX: share((left + right) / 2 / w) };
 }
 
+// A character's picture keeps its address when it changes, and Battle.net's servers can go on handing out
+// an old copy for hours. They ignore anything after a "?", so the file name is spelled differently each
+// time (some letters as %-codes, which mean the same) to get the current one.
+const fresh = (url) => url.replace(/[^/]+$/, (name) => name.replace(/\w/g, (ch) => (Math.random() < 0.5 ? ch : `%${ch.charCodeAt(0).toString(16)}`)));
+
 // { figure, webp }, or null for anything that isn't a transparent render.
 export async function prepareRender(url) {
   if (!url?.endsWith('.png')) return null;
-  const res = await fetch(url, { signal: AbortSignal.timeout(20_000) }); // a stalled download mustn't hang the deploy
+  const get = (address) => fetch(address, { signal: AbortSignal.timeout(20_000) }); // a stalled download mustn't hang the deploy
+  let res = await get(fresh(url)).catch(() => null);
+  if (!res?.ok) res = await get(url);
   if (!res.ok) return null;
   const image = sharp(Buffer.from(await res.arrayBuffer()));
   const figure = await figureBox(image);
