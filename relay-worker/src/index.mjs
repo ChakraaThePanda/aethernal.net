@@ -118,7 +118,7 @@ async function sendAlerts(env) {
     try {
       const { origin } = new URL(a.endpoint);
       if (!signed.has(origin)) signed.set(origin, vapid(origin, jwk, env.SITE));
-      const message = { title: `${a.cooldown} Is Ready`, body: a.name, url: a.url, tag: `${a.game} ${a.guid} ${a.kind} ${a.cd}` };
+      const message = { title: a.name, body: `${a.cooldown} is ready`, url: a.url, tag: `${a.game} ${a.guid} ${a.kind} ${a.cd}` };
       const res = await fetch(a.endpoint, {
         method: 'POST',
         headers: { Authorization: await signed.get(origin), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'high' },
