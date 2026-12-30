@@ -11,7 +11,7 @@ const decks = await Promise.all(players.flatMap((p) => [
   ...(p.precons ?? []).map((d) => ({ deck: d, owner: p.name, precon: true })),
 ]).map(async ({ deck, owner, precon }) => {
   const { commanders, colors, price } = await deckInfo(deck.id);
-  return { owner, precon, colors: commanders.length ? colors : null, price };
+  return { owner, precon, colors: commanders.length ? colors : null, price: deck.wip ? null : price };
 }));
 
 const totals = new Map(players.map((p) => {

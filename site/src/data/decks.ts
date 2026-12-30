@@ -3,6 +3,7 @@
 export interface Deck {
   name: string;
   id: number;
+  wip?: boolean; // still being built: shows a WIP tag instead of a price, and stays out of the value totals
 }
 
 export interface Player {
@@ -19,6 +20,7 @@ export const players: Player[] = [
       { name: 'Cookies & Cream', id: 25896354 },
       { name: 'Mischief Managed', id: 16424723 },
       { name: 'Remember That We Once Lived', id: 16913370 },
+      { name: 'Tribal Council', id: 29794149, wip: true },
     ],
     precons: [{ name: 'Counter Blitz', id: 25636262 }],
   },

@@ -11,7 +11,8 @@ interface Props {
 
 const { deck, compact = false, owner, showPrice = true } = Astro.props;
 const { art, commanders, colors, price: deckPrice } = await deckInfo(deck.id);
-const price = showPrice ? deckPrice : null;
+const wip = showPrice && deck.wip;
+const price = showPrice && !wip ? deckPrice : null;
 // Colorless commanders still get a pip, so only decks with no commander found go without.
 const pips = commanders.length ? (colors.length ? colors : ['C']) : [];
 const commanderNames = commanders.map((c) => c.name).join(' & ');
@@ -25,8 +26,9 @@ const commanderNames = commanders.map((c) => c.name).join(' & ');
   data-preview-alt={commanderNames || undefined}
 >
   <div class="art" style={art ? `background-image: url('${art}')` : undefined}></div>
-  {(price !== null || owner) && (
+  {(wip || price !== null || owner) && (
     <span class="tags">
+      {wip && <span class="price wip" title="Work in progress">WIP</span>}
       {price !== null && <span class="price" title="TCGplayer price">{usd(price)}</span>}
       {owner && <span class="owner-tag" data-owner={owner}>{owner}</span>}
     </span>
@@ -76,6 +78,7 @@ const commanderNames = commanders.map((c) => c.name).join(' & ');
     font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums;
     background: rgba(var(--bg-rgb), 0.8); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px;
   }
+  .price.wip { color: #ffd100; border-color: #ffd100; }
   .compact .price { font-size: 0.68rem; padding: 0 7px; }
   /* A box-shadow rather than a drop-shadow filter: the filter rasterizes the pips, blurring them. */
   .pips { position: absolute; top: 10px; right: 10px; display: flex; gap: 3px; }
