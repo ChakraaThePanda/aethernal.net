@@ -16,7 +16,12 @@ const load = (): Saved => { try { return JSON.parse(localStorage.getItem(STORE) 
 const save = (s: Saved) => { try { localStorage.setItem(STORE, JSON.stringify(s)); } catch { throw new Error("This browser isn't letting the site save your choice."); } };
 
 const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-export const alertsOn = () => new Set(supported() && Notification.permission === 'granted' ? load().alerts.map(alertKey) : []);
+// Once notifications are turned off for the site, what was on is forgotten, so it can't come back unasked.
+export function alertsOn() {
+  if (supported() && Notification.permission === 'granted') return new Set(load().alerts.map(alertKey));
+  try { localStorage.removeItem(STORE); } catch { /* nothing was saved */ }
+  return new Set<string>();
+}
 
 async function send(alerts: Alert[]) {
   await navigator.serviceWorker.register('/sw.js');
@@ -38,12 +43,10 @@ export async function setAlert(alert: Alert, on: boolean) {
       ? 'On iPhone and iPad, first add this site to your Home Screen (Share, then Add to Home Screen) and open it from there.'
       : "This browser can't show notifications.");
   }
-  // Alerts from before notifications were turned off for the site show as off, so they stay off.
-  const lost = Notification.permission !== 'granted';
   // Asked right away: browsers only allow it straight after a click.
   if (on && await Notification.requestPermission() !== 'granted') throw new Error("Notifications are off for this site. Allow them in your browser's settings, then try again.");
   return queue(async () => {
-    save(lost ? { alerts: [] } : load()); // stops here if the choice can't be saved
+    save(load()); // stops here if the choice can't be saved
     const rest = load().alerts.filter((a) => alertKey(a) !== alertKey(alert));
     if (on && rest.length >= MAX) throw new Error(`You can have up to ${MAX} alerts on at once.`);
     try { await send(on ? [...rest, alert] : rest); } catch (err) {
@@ -53,11 +56,15 @@ export async function setAlert(alert: Alert, on: boolean) {
   });
 }
 
+// Calls back when notifications get allowed for the site, however that was done (the address bar, say).
+export const onAllowed = (then: () => void) => navigator.permissions?.query({ name: 'notifications' })
+  .then((p) => p.addEventListener('change', () => { if (p.state === 'granted') then(); })).catch(() => {});
+
 // Browsers can change the address notifications go to: the service is told on the next visit. It also
 // hears from this browser once a week, so it knows it's still in use.
 export async function refreshAlerts() {
-  const { alerts, sent, at = 0 } = load();
-  if (!alerts.length || !alertsOn().size) return;
+  if (!alertsOn().size) return;
+  const { sent, at = 0 } = load();
   await queue(async () => {
     const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
     if (!sub || sub.endpoint !== sent || Date.now() - at > RENEW) await send(load().alerts);

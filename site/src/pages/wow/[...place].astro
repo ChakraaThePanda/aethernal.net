@@ -43,7 +43,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
 <script>
   import { cardDate, classColor, classIconUrl, cooldownLabel, groupTotals, iconUrl, keyedGroups, moneyParts, nameSlug as slug, placeUrl, playedLabel, qualityVar, raceLabel, rulesetLabel } from '../../lib/wow';
 
-  import { alertKey, alertsOn, refreshAlerts, RELAY, setAlert } from '../../lib/alerts';
+  import { alertKey, alertsOn, onAllowed, refreshAlerts, RELAY, setAlert } from '../../lib/alerts';
 
   // The Battle.net characters come with the page; everything on screen is drawn from them here.
   const all: any[] = JSON.parse(document.getElementById('data')!.textContent!);
@@ -386,24 +386,30 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
       b.setAttribute('title', bubbleTitle(on));
     });
   };
-  const toggleAlert = async (key: string) => {
-    const alert = groups().flatMap((g) => g.chars).flatMap((c: any) => (c.relay?.cooldowns ?? []).map((d: any) => alertFor(c, d))).find((a) => alertKey(a) === key);
+  const findAlert = (key: string) => groups().flatMap((g) => g.chars).flatMap((c: any) => (c.relay?.cooldowns ?? []).map((d: any) => alertFor(c, d))).find((a) => alertKey(a) === key);
+  let refused: ReturnType<typeof findAlert>; // the last bubble that couldn't be turned on
+  const toggleAlert = async (alert: typeof refused) => {
     if (!alert) return;
+    const key = alertKey(alert);
     const on = !bubbles.has(key);
     notice.hidden = true;
+    refused = undefined;
     showBubble(key, on);
     try { await setAlert(alert, on); } catch (err) {
       showBubble(key, !on);
+      if (on) refused = alert;
       notice.textContent = (err as Error).message;
       notice.hidden = false;
       clearTimeout(noticeTimer);
       noticeTimer = window.setTimeout(() => { notice.hidden = true; }, 10_000);
     }
   };
+  // Allowed after all: that bubble goes on by itself.
+  onAllowed(() => toggleAlert(refused));
   document.addEventListener('click', (e) => {
     const b = (e.target as Element).closest?.<HTMLElement>('button');
     if (!b) return;
-    if (b.dataset.alert) toggleAlert(b.dataset.alert);
+    if (b.dataset.alert) toggleAlert(findAlert(b.dataset.alert));
     else if (b.dataset.cd) { if (!expanded.delete(b.dataset.cd)) expanded.add(b.dataset.cd); const cd = b.dataset.cd; render(); view.querySelector<HTMLElement>(`[data-cd="${CSS.escape(cd)}"]`)?.focus({ preventScroll: true }); }
     else if (b.dataset.game) { if (b.dataset.game !== game) { visit(b.dataset.game); go(); jump(0); } }
     else if (b.dataset.pick != null) { owner = b.dataset.pick; who = phone.matches ? '' : places[game]?.picked?.[owner] ?? ''; listY = 0; go(); jump(0); }
