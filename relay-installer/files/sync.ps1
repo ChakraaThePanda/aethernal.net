@@ -1,10 +1,8 @@
 # Aethernal.net Relay: sends this PC's /played times (and money and profession cooldowns, for
 # players who share them) to aethernal.net. A hidden scheduled task (set up by install.ps1) runs it
 # every 5 minutes. While WoW is open it stays running instead, to send within seconds of a logout or
-# a /reload (at most every 5 minutes: the relay takes 250 messages a day) and of the game closing. It
-# sends when anything changed, and every 6 hours anyway: the relay
-# only keeps messages for 12 hours, and an upload sent before the key was listed on the site didn't
-# count.
+# a /reload (at most once a minute) and of the game closing. It sends when anything changed, and every
+# 6 hours anyway.
 #
 # Each upload is signed with this PC's own key, which Windows keeps in its key store and never lets
 # out. The site only accepts uploads signed by a key listed next to the owner's name, and only for
@@ -15,8 +13,8 @@
 param([switch]$PublicKey)
 $ErrorActionPreference = 'Stop'
 
-# Public message relay the site reads from (scripts/relay.mjs uses the same topic).
-$Topic = 'https://ntfy.sh/aethernal-relay-f2a58ba9e3'
+# The Relay service (relay-worker/), which the site reads from.
+$Service = 'https://aethernal-relay.chakraa.workers.dev/upload'
 $KeyName = 'AethernalRelay'
 $OldKeyName = 'AethernalPlayed' # from before the rename: Windows can't rename a key, so it stays in use
 $Dir = Join-Path $env:LOCALAPPDATA 'AethernalRelay'
@@ -90,20 +88,6 @@ function Get-PlayedTimes($wow) {
   $best.Keys | Sort-Object | ForEach-Object { '["{0}","{1}",{2},{3},{4},{5}]' -f $best[$_] }
 }
 
-# The rows split into uploads that stay under the relay's 4 KB message size, key and signature
-# included (each quote is sent escaped, so it counts twice).
-function Split-Rows($rows) {
-  $batches = New-Object Collections.Generic.List[object]
-  $batch = @(); $size = 0
-  foreach ($row in $rows) {
-    $bytes = [Text.Encoding]::UTF8.GetByteCount($row) + ($row.Split('"').Count - 1) + 1
-    if ($batch.Count -and $size + $bytes -gt 3000) { $batches.Add($batch); $batch = @(); $size = 0 }
-    $batch += $row; $size += $bytes
-  }
-  if ($batch.Count) { $batches.Add($batch) }
-  , $batches
-}
-
 function Test-Playing { [bool](Get-Process -Name 'Wow' -ErrorAction SilentlyContinue) }
 
 # Changes whenever the game writes one of the files Get-PlayedTimes reads.
@@ -126,12 +110,11 @@ function Send-Details($wow) {
   $signer = New-Object Security.Cryptography.ECDsaCng($key)
   $signer.HashAlgorithm = [Security.Cryptography.CngAlgorithm]::Sha256
   $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-  foreach ($batch in (Split-Rows $rows)) {
-    $data = '{"sent":' + $now + ',"chars":[' + ($batch -join ',') + ']}'
-    $sig = [Convert]::ToBase64String($signer.SignData([Text.Encoding]::UTF8.GetBytes($data)))
-    $body = '{"key":"' + (Get-PublicKey $key) + '","sig":"' + $sig + '","data":"' + $data.Replace('"', '\"') + '"}'
-    Invoke-RestMethod -Method Post -Uri $Topic -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 30 | Out-Null
-  }
+  $data = '{"sent":' + $now + ',"chars":[' + $chars + ']}'
+  $sig = [Convert]::ToBase64String($signer.SignData([Text.Encoding]::UTF8.GetBytes($data)))
+  $body = '{"key":"' + (Get-PublicKey $key) + '","sig":"' + $sig + '","data":"' + $data.Replace('"', '\"') + '"}'
+  # Refused (an error) until the key is listed on the site, so it's tried again.
+  Invoke-RestMethod -Method Post -Uri $Service -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 30 | Out-Null
   Set-Content $LastFile $chars -NoNewline -Encoding UTF8
   Write-Log "Sent details for $($rows.Count) character(s)."
 }
@@ -161,9 +144,9 @@ do {
     $failed = $true
   }
   if ($playing) {
-    # Until the game closes, or saves once 5 minutes have passed since the last try. A failed send is
+    # Until the game closes, or saves once a minute has passed since the last try. A failed send is
     # tried again then too, and an old upload is renewed.
-    $next = (Get-Date).AddMinutes(5)
+    $next = (Get-Date).AddMinutes(1)
     $renew = (Get-Date).AddHours(1)
     do { Start-Sleep -Seconds 2 }
     while ((Test-Playing) -and ((Get-Date) -lt $next -or

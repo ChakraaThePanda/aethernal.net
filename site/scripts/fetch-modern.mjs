@@ -41,7 +41,7 @@ function loadCharacterList() {
 }
 
 // The keys allowed to send /played times (relayKeys in characters.ts), as { owner, key }. A list
-// that doesn't read cleanly stops the deploy: published without its keys, every saved time would
+// that doesn't read cleanly stops the deploy: published without its keys, everything saved would
 // be dropped for good.
 function loadRelayKeys() {
   const block = charactersSrc.match(/relayKeys[^=]*=\s*\[([\s\S]*?)\];/)?.[1];
@@ -89,7 +89,7 @@ function findRelay(c, profile) {
   const p = relayList.find((p) => p.owner === c.owner && p.game === (c.game || 'modern')
     && parseInt(p.guid.split('-').pop(), 16) === profile.id);
   if (!p || (p.played == null && p.money == null && !p.cooldowns?.length)) return null;
-  return { seconds: p.played ?? null, money: p.money ?? null, cooldowns: p.cooldowns ?? [], updated: p.updated * 1000 };
+  return { guid: p.guid, seconds: p.played ?? null, money: p.money ?? null, cooldowns: p.cooldowns ?? [], updated: p.updated * 1000 };
 }
 
 const rgb = (c) => (c ? `rgb(${c.r}, ${c.g}, ${c.b})` : null);

@@ -32,6 +32,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     </div>
     <div class="people" role="group" aria-label="Person"></div>
     <div id="view"></div>
+    <p class="notice panel" role="status" hidden></p>
     <noscript><p class="panel empty muted">Turn on JavaScript to see the characters.</p></noscript>
   </div>
   <script type="application/json" id="data" set:html={data} />
@@ -41,6 +42,8 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
 
 <script>
   import { cardDate, classColor, classIconUrl, cooldownLabel, groupTotals, iconUrl, keyedGroups, moneyParts, nameSlug as slug, placeUrl, playedLabel, qualityVar, raceLabel, rulesetLabel } from '../../lib/wow';
+
+  import { alertKey, alertsOn, refreshAlerts, RELAY, setAlert } from '../../lib/alerts';
 
   // The Battle.net characters come with the page; everything on screen is drawn from them here.
   const all: any[] = JSON.parse(document.getElementById('data')!.textContent!);
@@ -107,6 +110,16 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
 
   // Linked to Wowhead, which adds the cooldown's icon and tooltip.
   const cdLink = (d: any) => `<a href="${wowhead(`${esc(d.kind)}=${Number(d.id)}`)}" target="_blank" rel="noopener">${esc(d.name)}</a>`;
+  // The speech bubble from the Profession Cooldowns addon: on, this browser gets a notification when the
+  // cooldown is ready.
+  const bubbles = alertsOn();
+  const alertFor = (c: any, d: any) => ({ owner: c.owner, game: c.game, guid: c.relay.guid, kind: d.kind, id: d.id, name: c.name, url: placeUrl(c.game === 'forever' ? 'forever' : game, c.owner, c.key) });
+  const bubbleTitle = (on: boolean) => `Notification When Ready: ${on ? 'On' : 'Off'}`;
+  const bubble = (c: any, d: any) => {
+    if (!c.relay.guid) return '';
+    const key = alertKey(alertFor(c, d));
+    return `<button type="button" class="bubble" data-alert="${esc(key)}" aria-label="Notify me when ${esc(d.name)} is ready on ${esc(c.name)}" aria-pressed="${bubbles.has(key)}" title="${bubbleTitle(bubbles.has(key))}"><img src="/images/bubble.png" alt="" width="16" height="16"></button>`;
+  };
   const PROF_ICONS: Record<string, string> = {
     Alchemy: 'trade_alchemy', Blacksmithing: 'trade_blacksmithing', Enchanting: 'trade_engraving', Engineering: 'trade_engineering', Herbalism: 'trade_herbalism',
     Inscription: 'inv_inscription_tradeskill01', Jewelcrafting: 'inv_misc_gem_01', Leatherworking: 'inv_misc_armorkit_17', Mining: 'trade_mining', Skinning: 'inv_misc_pelt_wolf_01',
@@ -136,7 +149,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     const now = Date.now() / 1000;
     const ready = (c.relay?.cooldowns ?? []).filter((d: any) => d.ready <= now).length;
     if (c.relay?.cooldowns?.length) out.push(`<section class="own-cds ${folded('Cooldowns')}">${fold('Cooldowns', ready ? `<span class="ok">${ready} Ready</span>` : '')}<h3>Cooldowns</h3><table>${c.relay.cooldowns.map((d: any) =>
-      `<tr><td>${cdLink(d)}</td><td data-ready="${d.ready}" class="${d.ready <= now ? 'ok' : ''}">${cooldownLabel(d.ready - now)}</td></tr>`).join('')}</table></section>`);
+      `<tr><td>${bubble(c, d)}${cdLink(d)}</td><td data-ready="${d.ready}" class="${d.ready <= now ? 'ok' : ''}">${cooldownLabel(d.ready - now)}</td></tr>`).join('')}</table></section>`);
     if (atCap(c) && c.mythicPlus?.runs?.length) out.push(`<section class="${folded('Mythic+')}">${fold('Mythic+')}<h3>Mythic+</h3><table>${c.mythicPlus.runs.map((r: any) =>
       `<tr><td>${esc(r.dungeon)}</td><td>${r.level ? `+${r.level}` : '–'}</td><td style="color:${esc(r.color ?? '')}">${r.rating ?? '–'}</td></tr>`).join('')}</table></section>`);
     if (atCap(c) && c.raids?.raids?.length) out.push(`<section class="${folded('Raids')}">${fold('Raids')}<table><tr class="th"><td><h3>Raids</h3></td><td>LFR</td><td>N</td><td>H</td><td>M</td></tr>${c.raids.raids.map((r: any) =>
@@ -188,7 +201,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     const ready = list.filter((d: any) => d.ready <= now).length;
     const row = (d: any) => `
       <div class="cd${d.x === c ? ' mine' : ''}" style="--class:${classColor(d.x.className)}">
-        <button type="button" class="cdc" data-char="${esc(d.x.key)}" title="Open ${esc(d.x.name)}">${esc(d.x.name)}</button><span class="cdt" data-ready="${d.ready}"></span></div>`;
+        ${bubble(d.x, d)}<button type="button" class="cdc" data-char="${esc(d.x.key)}" title="Open ${esc(d.x.name)}">${esc(d.x.name)}</button><span class="cdt" data-ready="${d.ready}"></span></div>`;
     const by = new Map<string, any[]>();
     for (const d of list) by.set(d.name, [...(by.get(d.name) ?? []), d]);
     return `<section class="tracked"><h3><span>Cooldowns</span>${ready ? `<span class="ok">${ready} Ready</span>` : ''}</h3><div class="cd-scroll">${[...by].map(([name, ds]) => {
@@ -272,7 +285,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     const el = document.activeElement as HTMLElement | null;
     if (!el || !(view.contains(el) || peopleBar.contains(el))) return () => {};
     const root = view.contains(el) ? view : peopleBar;
-    const sel = el.tagName.toLowerCase() + ['class', 'href', 'data-pick', 'data-char', 'data-cd', 'data-fold'].filter((a) => el.hasAttribute(a)).map((a) => `[${a}="${CSS.escape(el.getAttribute(a)!)}"]`).join('');
+    const sel = el.tagName.toLowerCase() + ['class', 'href', 'data-pick', 'data-char', 'data-cd', 'data-alert', 'data-fold'].filter((a) => el.hasAttribute(a)).map((a) => `[${a}="${CSS.escape(el.getAttribute(a)!)}"]`).join('');
     const at = [...root.querySelectorAll(sel)].indexOf(el);
     return () => root.querySelectorAll<HTMLElement>(sel)[at]?.focus({ preventScroll: true });
   };
@@ -363,10 +376,35 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   const phone = matchMedia('(max-width: 959px)');
   let listY = 0;
   const jump = (y: number) => { if (phone.matches) scrollTo({ top: y, behavior: 'instant' }); };
+  // The bubble changes at once, and back again if it couldn't be done.
+  const notice = document.querySelector<HTMLElement>('.notice')!;
+  let noticeTimer = 0;
+  const showBubble = (key: string, on: boolean) => {
+    if (on) bubbles.add(key); else bubbles.delete(key);
+    view.querySelectorAll(`[data-alert="${CSS.escape(key)}"]`).forEach((b) => {
+      b.setAttribute('aria-pressed', String(on));
+      b.setAttribute('title', bubbleTitle(on));
+    });
+  };
+  const toggleAlert = async (key: string) => {
+    const alert = groups().flatMap((g) => g.chars).flatMap((c: any) => (c.relay?.cooldowns ?? []).map((d: any) => alertFor(c, d))).find((a) => alertKey(a) === key);
+    if (!alert) return;
+    const on = !bubbles.has(key);
+    notice.hidden = true;
+    showBubble(key, on);
+    try { await setAlert(alert, on); } catch (err) {
+      showBubble(key, !on);
+      notice.textContent = (err as Error).message;
+      notice.hidden = false;
+      clearTimeout(noticeTimer);
+      noticeTimer = window.setTimeout(() => { notice.hidden = true; }, 10_000);
+    }
+  };
   document.addEventListener('click', (e) => {
     const b = (e.target as Element).closest?.<HTMLElement>('button');
     if (!b) return;
-    if (b.dataset.cd) { if (!expanded.delete(b.dataset.cd)) expanded.add(b.dataset.cd); const cd = b.dataset.cd; render(); view.querySelector<HTMLElement>(`[data-cd="${CSS.escape(cd)}"]`)?.focus({ preventScroll: true }); }
+    if (b.dataset.alert) toggleAlert(b.dataset.alert);
+    else if (b.dataset.cd) { if (!expanded.delete(b.dataset.cd)) expanded.add(b.dataset.cd); const cd = b.dataset.cd; render(); view.querySelector<HTMLElement>(`[data-cd="${CSS.escape(cd)}"]`)?.focus({ preventScroll: true }); }
     else if (b.dataset.game) { if (b.dataset.game !== game) { visit(b.dataset.game); go(); jump(0); } }
     else if (b.dataset.pick != null) { owner = b.dataset.pick; who = phone.matches ? '' : places[game]?.picked?.[owner] ?? ''; listY = 0; go(); jump(0); }
     else if (b.dataset.char) { if (!who) listY = scrollY; who = b.dataset.char; go(); jump(0); if (phone.matches) view.querySelector<HTMLElement>('.back')?.focus({ preventScroll: true }); }
@@ -402,6 +440,28 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     if (owner && (found || !live || aethernal)) history.replaceState(null, '', url());
   };
   open();
+  refreshAlerts();
+
+  // What players' PCs sent since this page was built, straight from the Relay service: when the page
+  // opens, and when coming back to it after a while.
+  let relayAt = 0;
+  const refreshRelay = async () => {
+    if (document.visibilityState !== 'visible' || Date.now() - relayAt < 60_000) return;
+    relayAt = Date.now();
+    try {
+      const sent: any[] = await (await fetch(`${RELAY}/relay.json`)).json();
+      let changed = false;
+      for (const c of all) {
+        const p = c.relay?.guid && sent.find((s) => s.owner === c.owner && s.game === c.game && s.guid === c.relay.guid);
+        if (!p || p.updated * 1000 <= c.relay.updated) continue;
+        c.relay = { guid: p.guid, seconds: p.played, money: p.money, cooldowns: p.cooldowns ?? [], updated: p.updated * 1000 };
+        changed = true;
+      }
+      if (changed) render();
+    } catch { /* what came with the page stays */ }
+  };
+  refreshRelay();
+  document.addEventListener('visibilitychange', refreshRelay);
 
   // Aethernal: fetched live from the account panel's public API, and shown like the others. The server
   // has no character pictures. There's no button for it while the server is switched off (AETHERNAL_ENABLED).
@@ -517,6 +577,15 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   .cd.mine { background: color-mix(in srgb, var(--class) 14%, var(--panel)); }
   .wow .cdc { min-width: 0; padding: 0; font-size: 0.78rem; color: var(--class); text-align: left; overflow: hidden; text-overflow: ellipsis; }
   .cdc::after { content: ''; position: absolute; inset: 0; border-radius: 6px; }
+  .cd .cdc { margin-right: auto; }
+  /* The addon's speech bubble, over the line's own button. It can be clicked a little past its edges. */
+  .wow .bubble { position: relative; z-index: 1; flex: none; align-self: center; width: 16px; height: 16px; padding: 0; line-height: 0; }
+  .bubble::after { content: ''; position: absolute; inset: -6px; }
+  .bubble img { width: 16px; height: 16px; filter: grayscale(1); opacity: 0.35; }
+  .bubble:hover img { opacity: 0.7; }
+  .bubble[aria-pressed="true"] img { filter: none; opacity: 1; }
+  .own-cds .bubble { display: inline-block; vertical-align: middle; margin: 0 8px 0 3px; }
+  .notice { position: fixed; z-index: 20; left: 50%; bottom: 16px; transform: translateX(-50%); width: max-content; max-width: min(460px, calc(100vw - 32px)); margin: 0; padding: 12px 16px; font-size: 0.9rem; border-color: var(--border-hi); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5); }
   .cdt { flex: none; font-size: 0.82rem; font-weight: 600; font-variant-numeric: tabular-nums; }
   .wow .showmore { display: block; width: 100%; padding: 5px 8px; font-size: 0.75rem; font-weight: 600; color: var(--accent); text-align: left; border-radius: 6px; }
   .wow .showmore:hover { background: var(--panel-alt); }

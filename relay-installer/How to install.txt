@@ -3,7 +3,7 @@ anything else you choose to share.
 
 1. Extract this zip, then double-click Install.cmd.
 2. It shows a key and copies it for you. Send that key to Pat.
-3. Play as usual. Your time shows on the site within about 15 minutes after you log out.
+3. Play as usual. Your time shows on the site shortly after you log out.
 
 Only your time played is shared at first. To share more, such as your money, open
 Options > AddOns > Aethernal.net Relay in game. You can also add it to the minimap's addon menu

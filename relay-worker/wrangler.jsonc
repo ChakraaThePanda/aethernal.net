@@ -1,0 +1,16 @@
+{
+  // The Relay service on Cloudflare: keeps what players' PCs send, and sends the cooldown alerts.
+  // Put online with: npx wrangler deploy
+  "name": "aethernal-relay",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "triggers": { "crons": ["* * * * *"] },
+  "observability": { "enabled": true },
+  "vars": { "SITE": "https://aethernal.net" },
+  // New browsers signing up for alerts, per visitor.
+  "ratelimits": [{ "name": "SIGNUPS", "namespace_id": "1", "simple": { "limit": 5, "period": 60 } }],
+  // The private half of the notification key is a secret: VAPID_PRIVATE (.dev.vars locally).
+  "d1_databases": [{ "binding": "DB", "database_name": "aethernal-relay", "database_id": "3937a2d5-3dbc-49ce-8358-d1a7213f3274", "migrations_dir": "migrations" }]
+}

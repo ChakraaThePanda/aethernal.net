@@ -10,4 +10,7 @@ site/src/data/generated/
 site/public/relay.json
 site/public/renders/
 site/public/AethernalRelay.zip
-site/public/AethernalPlayed.zip
+
+# The Relay service's local data and its private key
+relay-worker/.wrangler/
+relay-worker/.dev.vars
