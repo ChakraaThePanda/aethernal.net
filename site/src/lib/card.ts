@@ -26,6 +26,7 @@ const pictures = new Map<string, Promise<string | null>>();
 const picture = (url: string) => {
   if (!pictures.has(url)) pictures.set(url, (async () => {
     try {
+      if (url.startsWith('/')) return await png(readFileSync(`${process.cwd()}/public${url}`), 250); // our own copy
       const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
       return res.ok ? await png(Buffer.from(await res.arrayBuffer()), 250) : null;
     } catch { return null; }

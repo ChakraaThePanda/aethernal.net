@@ -35,14 +35,20 @@ async function figureBox(image) {
 // time (some letters as %-codes, which mean the same) to get the current one.
 const fresh = (url) => url.replace(/[^/]+$/, (name) => name.replace(/\w/g, (ch) => (Math.random() < 0.5 ? ch : `%${ch.charCodeAt(0).toString(16)}`)));
 
-// { figure, webp }, or null for anything that isn't a transparent render.
-export async function prepareRender(url) {
-  if (!url?.endsWith('.png')) return null;
+// The current picture at an address, or null.
+export async function download(url) {
   const get = (address) => fetch(address, { signal: AbortSignal.timeout(20_000) }); // a stalled download mustn't hang the deploy
   let res = await get(fresh(url)).catch(() => null);
   if (!res?.ok) res = await get(url);
-  if (!res.ok) return null;
-  const image = sharp(Buffer.from(await res.arrayBuffer()));
+  return res.ok ? Buffer.from(await res.arrayBuffer()) : null;
+}
+
+// { figure, webp }, or null for anything that isn't a transparent render.
+export async function prepareRender(url) {
+  if (!url?.endsWith('.png')) return null;
+  const picture = await download(url);
+  if (!picture) return null;
+  const image = sharp(picture);
   const figure = await figureBox(image);
   return figure && { figure, webp: await image.webp({ quality: 82, effort: 5 }).toBuffer() };
 }

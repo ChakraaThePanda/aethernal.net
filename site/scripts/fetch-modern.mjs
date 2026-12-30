@@ -9,13 +9,13 @@
 
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { prepareRender } from './render-figure.mjs';
+import { download, prepareRender } from './render-figure.mjs';
 import { loadRelay } from './relay.mjs';
 
 const ROOT = new URL('..', import.meta.url);
 const OUT_DIR = new URL('src/data/generated/', ROOT);
 const OUT_FILE = new URL('modern.json', OUT_DIR);
-const RENDER_DIR = new URL('public/renders/', ROOT); // the lighter copies of the character renders
+const RENDER_DIR = new URL('public/renders/', ROOT); // our copies of the character renders (lighter) and portraits
 
 const { BLIZZARD_CLIENT_ID: clientId, BLIZZARD_CLIENT_SECRET: clientSecret } = process.env;
 if (!clientId || !clientSecret) {
@@ -374,6 +374,16 @@ async function renderFor(url) {
   return { figure: art.figure, render: `/renders/${file}` };
 }
 
+// Our copy of the portrait. Its name stays the same when the character changes, so pages left open keep
+// finding it after a later deploy.
+async function avatarFor(url) {
+  const picture = url && await download(url);
+  if (!picture) return null;
+  const file = `${createHash('sha256').update(url).digest('hex').slice(0, 16)}.jpg`;
+  await writeFile(new URL(file, RENDER_DIR), picture);
+  return `/renders/${file}`;
+}
+
 async function fetchCharacter(api, c) {
   const base = `/profile/wow/character/${c.realm ? `${c.realm}/` : ''}${characterSlug(c.name)}`;
   const profile = await api(base);
@@ -406,8 +416,8 @@ async function fetchCharacter(api, c) {
   const asset = (key) => media?.assets?.find((a) => a.key === key)?.value ?? null;
   // SD models only exist on Forever; anywhere else (or if it's missing) the HD one is used.
   const original = (c.sd && asset('main-sd-raw')) || asset('main-raw') || asset('main');
-  const avatar = (c.sd && asset('avatar-sd')) || asset('avatar');
-  const art = await settle(renderFor(original));
+  const portrait = (c.sd && asset('avatar-sd')) || asset('avatar');
+  const [art, avatar] = await Promise.all([settle(renderFor(original)), settle(avatarFor(portrait))]);
 
   return {
     // Forever splits the name: name is the first name, surname the last.
@@ -427,7 +437,7 @@ async function fetchCharacter(api, c) {
     itemLevel: profile.equipped_item_level ?? profile.average_item_level ?? null,
     lastLogin: profile.last_login_timestamp ?? null,
     relay: findRelay(c, profile),
-    avatar,
+    avatar: avatar ?? portrait,
     render: art?.render ?? original,
     original, // for pages opened before a later deploy replaced our copy
     figure: art?.figure ?? null, // where the character stands in the render (see render-figure.mjs)
