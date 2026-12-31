@@ -5,6 +5,7 @@
 // own title, description and picture for when it's shared.
 import Base from '../../layouts/Base.astro';
 import { AETHERNAL_ENABLED, aethernalApi, CURRENT_EXPANSION } from '../../data/characters';
+import { RELAY } from '../../lib/alerts';
 import { cardUrl } from '../../lib/card';
 import { loadModern, places } from '../../lib/modern';
 import { summary } from '../../lib/wow';
@@ -36,6 +37,8 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     <noscript><p class="panel empty muted">Turn on JavaScript to see the characters.</p></noscript>
   </div>
   <script type="application/json" id="data" set:html={data} />
+  {/* Asked for before anything else loads: the page waits for it to draw. */}
+  <script is:inline slot="head" define:vars={{ relayUrl: `${RELAY}/relay.json` }}>window.firstRelay = fetch(relayUrl).then((res) => res.json()).catch(() => []);</script>
   <script is:inline slot="head">const whTooltips = { colorLinks: false, iconizeLinks: true, renameLinks: false, iconSize: 'small' };</script>
   <script is:inline slot="head" src="https://wow.zamimg.com/js/tooltips.js" defer></script>
 </Base>
@@ -465,29 +468,34 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     if (!named().length && games.some((b) => b.dataset.game === places.last)) { visit(places.last); render(); } else found = read();
     settle(found);
   };
-  open();
-  refreshAlerts();
 
   // What players' PCs sent since this page was built, straight from the Relay service: when the page
-  // opens, and when coming back to it after a while.
-  let relayAt = 0;
-  const refreshRelay = async () => {
+  // opens, and when coming back to it after a while. Says whether anything is newer.
+  const addRelay = (sent: any[]) => {
+    let changed = false;
+    for (const c of all) {
+      const p = c.relay?.guid && sent.find((s) => s.owner === c.owner && s.game === c.game && s.guid === c.relay.guid);
+      if (!p || p.updated * 1000 <= c.relay.updated) continue;
+      c.relay = { guid: p.guid, seconds: p.played, money: p.money, cooldowns: p.cooldowns ?? [], updated: p.updated * 1000 };
+      changed = true;
+    }
+    return changed;
+  };
+  let relayAt = Date.now(), drawn = false;
+  const showRelay = async (answer: Promise<any[]>) => {
+    try { if (addRelay(await answer) && drawn) { render(); settle(); } } catch { /* what came with the page stays */ }
+  };
+  // The first drawing waits for it, so nobody shows as one character and then another. If it's slow
+  // or down, or a game is clicked before then, the page opens with what it came with.
+  const start = () => { if (!drawn) { drawn = true; open(); refreshAlerts(); } };
+  document.querySelector('.games')!.addEventListener('click', start, { capture: true, once: true });
+  await Promise.race([showRelay((window as any).firstRelay), new Promise((done) => setTimeout(done, 1000))]);
+  start();
+  document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible' || Date.now() - relayAt < 60_000) return;
     relayAt = Date.now();
-    try {
-      const sent: any[] = await (await fetch(`${RELAY}/relay.json`)).json();
-      let changed = false;
-      for (const c of all) {
-        const p = c.relay?.guid && sent.find((s) => s.owner === c.owner && s.game === c.game && s.guid === c.relay.guid);
-        if (!p || p.updated * 1000 <= c.relay.updated) continue;
-        c.relay = { guid: p.guid, seconds: p.played, money: p.money, cooldowns: p.cooldowns ?? [], updated: p.updated * 1000 };
-        changed = true;
-      }
-      if (changed) { render(); settle(); }
-    } catch { /* what came with the page stays */ }
-  };
-  refreshRelay();
-  document.addEventListener('visibilitychange', refreshRelay);
+    showRelay(fetch(`${RELAY}/relay.json`).then((res) => res.json()));
+  });
 
   // Aethernal: fetched live from the account panel's public API, and shown like the others. The server
   // has no character pictures. There's no button for it while the server is switched off (AETHERNAL_ENABLED).
@@ -540,6 +548,10 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   .wow button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
   .wow .coin, .wow .fac { display: inline-block; width: 1em; height: 1em; margin-left: 0.2em; vertical-align: -0.12em; }
   .wow .fac { width: 1.2em; height: 1.2em; margin: 0 0.35em 0 0; border-radius: 3px; vertical-align: -0.25em; }
+  /* A reload returns to the same spot: the page is tall until the characters are drawn, and the browser
+     doesn't move it as they come in. */
+  .wow { overflow-anchor: none; }
+  .js #view:empty { min-height: 500vh; }
   .wow .empty { margin: 20px 0 0; padding: 18px 20px; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
   .head h1 { margin: 0; white-space: nowrap; }
