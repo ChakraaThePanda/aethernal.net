@@ -30,6 +30,7 @@ export const players: Player[] = [
       { name: 'Aloy vs the Machines', id: 17985803 },
       { name: 'BOY!', id: 16427411 },
       { name: 'Go to Hell!', id: 23236962 },
+      { name: 'MANGEEER !', id: 29838354, wip: true },
       { name: 'Sparkling Skylands', id: 28690256 },
       { name: 'Will Ferrell', id: 26222734 },
     ],
