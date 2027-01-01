@@ -70,14 +70,20 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   const ago = (t: number) => {
     const now = new Date(day(Date.now())), then = new Date(day(t));
     const d = Math.round((+now - +then) / 86400000);
-    // Whole calendar months; from a year up, years and months.
+    // Whole calendar months: from one up, months and days; from a year up, years and months.
     const m = (now.getUTCFullYear() - then.getUTCFullYear()) * 12 + now.getUTCMonth() - then.getUTCMonth() - (now.getUTCDate() < then.getUTCDate() ? 1 : 0);
-    if (m < 2) return d <= 0 ? 'Today' : d === 1 ? 'Yesterday' : `${d} days ago`;
+    if (m < 1) return d <= 0 ? 'Today' : d === 1 ? 'Yesterday' : `${d} days ago`;
     const count = (n: number, unit: string) => (n ? `${n} ${unit}${n > 1 ? 's' : ''} ` : '');
-    return `${count(Math.floor(m / 12), 'year')}${count(m % 12, 'month')}ago`;
+    if (m >= 12) return `${count(Math.floor(m / 12), 'year')}${count(m % 12, 'month')}ago`;
+    // The days since the last whole month, which ends early when that month is too short (the 31st).
+    const y = then.getUTCFullYear(), to = then.getUTCMonth() + m;
+    const since = Date.UTC(y, to, Math.min(then.getUTCDate(), new Date(Date.UTC(y, to + 1, 0)).getUTCDate()));
+    return `${count(m, 'month')}${count(Math.round((+now - since) / 86400000), 'day')}ago`;
   };
-  // For tight spots: "1y 3mo ago".
-  const agoShort = (t: number) => ago(t).replace(/ years? /, 'y ').replace(/ months?/, 'mo');
+  // For tight spots: "1y 3mo ago", "3mo 12d ago".
+  const agoShort = (t: number) => ago(t).replace(/ years? /, 'y ').replace(/ months?/, 'mo').replace(/(mo \d+) days?/, '$1d');
+  // Under the portraits, only the largest part: "1 year ago", "3 mo ago".
+  const agoBrief = (t: number) => ago(t).replace(/^(\d+ \w+) \d.*/, '$1 ago').replace(/ months?/, ' mo');
   // From 1,000 gold up, silver and copper are left out. `n` = 1 is for tight spots: millions are shortened too.
   const short = (g: number) => (g >= 1e6 ? `${(Math.floor(g / 1e5) / 10).toLocaleString('en-US')}M` : g.toLocaleString('en-US'));
   const coins = (copper: number, n = 3) => moneyParts(copper).slice(0, copper >= 1e7 ? 1 : n)
@@ -314,7 +320,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     peopleBar.innerHTML = gs.map((x) => {
       const last = lastPlayed(x.chars);
       return `<button type="button" data-pick="${esc(x.owner)}" aria-pressed="${x === g}" style="--class:${classColor(last.className)}">
-      <img src="${esc(face(last))}" alt=""><span>${esc(x.owner)}</span>${playedAt(last) ? `<small>${agoShort(playedAt(last))}</small>` : ''}</button>`;
+      <img src="${esc(face(last))}" alt=""><span>${esc(x.owner)}</span>${playedAt(last) ? `<small>${agoBrief(playedAt(last))}</small>` : ''}</button>`;
     }).join('');
     const scroll = view.querySelector('.scroll')?.scrollTop ?? 0, cdScroll = view.querySelector('.cd-scroll')?.scrollTop ?? 0, same = shown === `${game} ${owner}`;
     shown = `${game} ${owner}`;
