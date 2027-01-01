@@ -68,9 +68,16 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
 
   const day = (t: number) => Date.parse(new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Toronto' }));
   const ago = (t: number) => {
-    const d = Math.round((day(Date.now()) - day(t)) / 86400000);
-    return d <= 0 ? 'Today' : d === 1 ? 'Yesterday' : d < 60 ? `${d} days ago` : d < 700 ? `${Math.round(d / 30)} months ago` : `${Math.round(d / 365)} years ago`;
+    const now = new Date(day(Date.now())), then = new Date(day(t));
+    const d = Math.round((+now - +then) / 86400000);
+    // Whole calendar months; from a year up, years and months.
+    const m = (now.getUTCFullYear() - then.getUTCFullYear()) * 12 + now.getUTCMonth() - then.getUTCMonth() - (now.getUTCDate() < then.getUTCDate() ? 1 : 0);
+    if (m < 2) return d <= 0 ? 'Today' : d === 1 ? 'Yesterday' : `${d} days ago`;
+    const count = (n: number, unit: string) => (n ? `${n} ${unit}${n > 1 ? 's' : ''} ` : '');
+    return `${count(Math.floor(m / 12), 'year')}${count(m % 12, 'month')}ago`;
   };
+  // For tight spots: "1y 3mo ago".
+  const agoShort = (t: number) => ago(t).replace(/ years? /, 'y ').replace(/ months?/, 'mo');
   // From 1,000 gold up, silver and copper are left out. `n` = 1 is for tight spots: millions are shortened too.
   const short = (g: number) => (g >= 1e6 ? `${(Math.floor(g / 1e5) / 10).toLocaleString('en-US')}M` : g.toLocaleString('en-US'));
   const coins = (copper: number, n = 3) => moneyParts(copper).slice(0, copper >= 1e7 ? 1 : n)
@@ -167,7 +174,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     const facts = [[
       atCap(c) && c.mythicPlus?.value != null && ['Mythic+', `<span style="color:${esc(c.mythicPlus.color ?? '')}">${c.mythicPlus.value}</span>`],
       c.itemLevel && ['Item Level', c.itemLevel],
-      playedAt(c) && ['Last Seen', c.online ? '<span class="ok">Online</span>' : `<span title="${cardDate(playedAt(c))}">${ago(playedAt(c))}</span>`],
+      playedAt(c) && ['Last Seen', c.online ? '<span class="ok">Online</span>' : `<span title="${cardDate(playedAt(c))}"><span class="ago">${ago(playedAt(c))}</span><span class="ago-short">${agoShort(playedAt(c))}</span></span>`],
     ], [
       c.relay?.money != null && ['Gold', coins(c.relay.money, game === 'forever' ? 3 : 1)],
       c.relay?.seconds != null && ['Played', playedLabel(c.relay.seconds)],
@@ -307,7 +314,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     peopleBar.innerHTML = gs.map((x) => {
       const last = lastPlayed(x.chars);
       return `<button type="button" data-pick="${esc(x.owner)}" aria-pressed="${x === g}" style="--class:${classColor(last.className)}">
-      <img src="${esc(face(last))}" alt=""><span>${esc(x.owner)}</span>${playedAt(last) ? `<small>${ago(playedAt(last)).replace(' months', ' mo')}</small>` : ''}</button>`;
+      <img src="${esc(face(last))}" alt=""><span>${esc(x.owner)}</span>${playedAt(last) ? `<small>${agoShort(playedAt(last))}</small>` : ''}</button>`;
     }).join('');
     const scroll = view.querySelector('.scroll')?.scrollTop ?? 0, cdScroll = view.querySelector('.cd-scroll')?.scrollTop ?? 0, same = shown === `${game} ${owner}`;
     shown = `${game} ${owner}`;
@@ -691,6 +698,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   .prof > div { display: grid; align-items: center; }
   .prof p, .bar { grid-area: 1 / 1; min-width: 0; }
   .prof p { z-index: 1; display: flex; justify-content: space-between; gap: 8px; margin: 1px 10px 0; text-shadow: 0 0 3px #000, 0 1px 2px #000, 0 0 6px #000; font-size: 0.92rem; font-weight: 600; line-height: 1.5; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ago-short { display: none; }
   /* Raised to sit level with the middle of the bigger number: a whole pixel, as smaller amounts can get rounded away. */
   .prof small { position: relative; top: -1px; font-weight: 400; }
   /* Side by side, the secondary ones are smaller. In one column (phones) they all match. */
@@ -788,6 +796,8 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   }
   /* The smallest phones, down to 320px. */
   @media (max-width: 380px) {
+    .ago { display: none; }
+    .ago-short { display: inline; }
     .gear { --pic: 30px; --gap: 6px; }
     .head { gap: 8px; }
     .head h1 { font-size: 1rem; }
