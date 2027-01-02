@@ -79,6 +79,8 @@ export const blizzardCharacters: BlizzardCharacter[] = [
   ///// Frank
   // Forever - HD
   { name: 'Kriiptankz First', region: 'us', namespace: 'profile-forever-us', owner: 'Frank', game: 'forever', ruleset: 'PVP' },
+  { name: 'Kriiptankz Second', region: 'us', namespace: 'profile-forever-us', owner: 'Frank', game: 'forever', ruleset: 'PVP' },
+  { name: 'Kriiptankz Fourth', region: 'us', namespace: 'profile-forever-us', owner: 'Frank', game: 'forever', ruleset: 'PVP' },
   ///// Will
   // Forever - SD
   { name: 'Selven Iam', region: 'us', namespace: 'profile-forever-us', owner: 'Will', game: 'forever', ruleset: 'PVP' },
