@@ -82,7 +82,7 @@ const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { m
       <ul class:list={['roster', { all: !AETHERNAL_ENABLED }]}>
         {roster.map((c) => (
           <li style={`--class: ${classColor(c.className)}`} data-played={playedAt(c)}>
-            <img class="portrait" src={c.avatar ?? classIconUrl(c.className)} alt="" width="44" height="44" loading="lazy" />
+            <img class="portrait" src={c.avatar ?? classIconUrl(c.className)} data-fallback={classIconUrl(c.className)} alt="" width="44" height="44" loading="lazy" />
             <span class="who">
               <a class="cname" href={ownerUrl(gameLabel(c), c.owner)}>{c.name}</a>
               <span class="sub">{c.level} {c.spec ? `${c.spec} ` : ''}{c.className}</span>

@@ -435,6 +435,7 @@ async function fetchCharacter(api, c) {
     guild: profile.guild?.name ?? null,
     guildUrl: guildUrl(c, profile.guild),
     itemLevel: profile.equipped_item_level ?? profile.average_item_level ?? null,
+    id: profile.id, // the page matches what players' PCs send by it (see findRelay)
     lastLogin: profile.last_login_timestamp ?? null,
     relay: findRelay(c, profile),
     avatar: avatar ?? portrait,

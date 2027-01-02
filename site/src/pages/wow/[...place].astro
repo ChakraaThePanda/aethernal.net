@@ -97,7 +97,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   const groups = () => keyedGroups(roster());
   // Characters Battle.net has no render for stand in as their class icon.
   const noArt = (c: any) => `<span class="noart"><img src="${classIconUrl(c.className)}" alt="${esc(c.className)}"></span>`;
-  const face = (c: any) => c.avatar ?? classIconUrl(c.className);
+  const face = (c: any) => `src="${esc(c.avatar ?? classIconUrl(c.className))}" data-fallback="${classIconUrl(c.className)}"`;
 
   // Gear in the same places as the game's character window.
   const LEFT = ['Head', 'Neck', 'Shoulders', 'Back', 'Chest', 'Shirt', 'Tabard', 'Wrist'];
@@ -258,7 +258,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
       <div class="side"><nav class="list" aria-label="${esc(g.owner)}'s characters"><div class="scroll">${[...by].map(([name, list]) => `
         <h3><span>${esc(name)}</span><span class="gold">${game === 'forever' ? gold(list) : ''}</span></h3>
         ${list.map((x) => `<button type="button" class="pick" data-char="${esc(x.key)}" aria-current="${x === c}" style="--class:${classColor(x.className)}">
-          <img src="${esc(face(x))}" alt="" width="38" height="38"><span class="nm">${esc(x.name)}</span><span class="cl"><b>${x.level}</b> ${esc(x.spec ?? '')} ${esc(x.className)}</span></button>`).join('')}`).join('')}</div>
+          <img ${face(x)} alt="" width="38" height="38"><span class="nm">${esc(x.name)}</span><span class="cl"><b>${x.level}</b> ${esc(x.spec ?? '')} ${esc(x.className)}</span></button>`).join('')}`).join('')}</div>
         ${total ? `<p class="total">${total}</p>` : ''}
       </nav>${tracked(g, c)}</div>${stage(c)}</div>`;
   };
@@ -320,7 +320,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     peopleBar.innerHTML = gs.map((x) => {
       const last = lastPlayed(x.chars);
       return `<button type="button" data-pick="${esc(x.owner)}" aria-pressed="${x === g}" style="--class:${classColor(last.className)}">
-      <img src="${esc(face(last))}" alt=""><span>${esc(x.owner)}</span>${playedAt(last) ? `<small>${agoBrief(playedAt(last))}</small>` : ''}</button>`;
+      <img ${face(last)} alt=""><span>${esc(x.owner)}</span>${playedAt(last) ? `<small>${agoBrief(playedAt(last))}</small>` : ''}</button>`;
     }).join('');
     const scroll = view.querySelector('.scroll')?.scrollTop ?? 0, cdScroll = view.querySelector('.cd-scroll')?.scrollTop ?? 0, same = shown === `${game} ${owner}`;
     shown = `${game} ${owner}`;
@@ -483,12 +483,13 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   };
 
   // What players' PCs sent since this page was built, straight from the Relay service: when the page
-  // opens, and when coming back to it after a while. Says whether anything is newer.
+  // opens, and when coming back to it after a while. Matched like the deploy does (findRelay in
+  // scripts/fetch-modern.mjs), so a character's first upload shows too. Says whether anything is newer.
   const addRelay = (sent: any[]) => {
     let changed = false;
     for (const c of all) {
-      const p = c.relay?.guid && sent.find((s) => s.owner === c.owner && s.game === c.game && s.guid === c.relay.guid);
-      if (!p || p.updated * 1000 <= c.relay.updated) continue;
+      const p = sent.find((s) => s.owner === c.owner && s.game === c.game && parseInt(s.guid.split('-').pop(), 16) === c.id);
+      if (!p || p.updated * 1000 <= (c.relay?.updated ?? 0) || (!c.relay && p.played == null && p.money == null && !p.cooldowns?.length)) continue;
       c.relay = { guid: p.guid, seconds: p.played, money: p.money, cooldowns: p.cooldowns ?? [], updated: p.updated * 1000 };
       changed = true;
     }

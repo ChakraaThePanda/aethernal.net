@@ -25,6 +25,23 @@ const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWit
 <html lang="en">
   <head>
     <script is:inline>document.documentElement.classList.add('js');</script>
+    <script is:inline>
+      // A new portrait can be missing for a moment while a deploy spreads. Its stand-in (data-fallback)
+      // shows meanwhile, and the portrait is tried again under a new address, past any remembered failure.
+      document.addEventListener('error', (e) => {
+        const img = e.target, { fallback } = img.dataset ?? {}, src = img.getAttribute?.('src');
+        if (!fallback || src === fallback) return;
+        img.src = fallback;
+        const retry = ([wait, ...later]) => wait && setTimeout(() => {
+          if (!img.isConnected) return;
+          const again = new Image();
+          again.onload = () => { img.src = again.src; };
+          again.onerror = () => retry(later);
+          again.src = `${src}?${Date.now()}`;
+        }, wait);
+        retry([3000, 15000, 60000]);
+      }, true);
+    </script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
