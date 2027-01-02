@@ -49,6 +49,7 @@ export const blizzardCharacters: BlizzardCharacter[] = [
   { name: 'Shakala', realm: 'frostwolf', region: 'us', namespace: 'profile-us', owner: 'Mimi' },
   { name: 'Smarties', realm: 'frostwolf', region: 'us', namespace: 'profile-us', owner: 'Mimi' },
   { name: 'Daruk', realm: 'frostwolf', region: 'us', namespace: 'profile-us', owner: 'Mimi' },
+  { name: 'Corn', realm: 'frostwolf', region: 'us', namespace: 'profile-us', owner: 'Mimi' },
   // Forever - HD
   { name: 'Madame Chips', region: 'us', namespace: 'profile-forever-us', owner: 'Mimi', game: 'forever', ruleset: 'PVE' },
   { name: 'Madame Feta', region: 'us', namespace: 'profile-forever-us', owner: 'Mimi', game: 'forever', ruleset: 'PVE' },
