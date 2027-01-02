@@ -11,11 +11,13 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { download, prepareRender } from './render-figure.mjs';
 import { loadRelay } from './relay.mjs';
+import { keepIcons, startTalents, talentsFor } from './talents.mjs';
 
 const ROOT = new URL('..', import.meta.url);
 const OUT_DIR = new URL('src/data/generated/', ROOT);
 const OUT_FILE = new URL('modern.json', OUT_DIR);
 const RENDER_DIR = new URL('public/renders/', ROOT); // our copies of the character renders (lighter) and portraits
+const TALENT_DIR = new URL('public/talents/', ROOT);
 
 const { BLIZZARD_CLIENT_ID: clientId, BLIZZARD_CLIENT_SECRET: clientSecret } = process.env;
 if (!clientId || !clientSecret) {
@@ -398,11 +400,11 @@ async function fetchCharacter(api, c) {
     settle(api(`${base}/mythic-keystone-profile`)),
     settle(api(`${base}/encounters/raids`)),
     latestRaidTier(api, staticNs),
-    // Forever profiles have no active_spec; the active one is on the specializations endpoint.
-    profile.active_spec ? null : settle(api(`${base}/specializations`)),
+    settle(api(`${base}/specializations`).catch(() => api(`${base}/specializations`))), // without them there are no talents
     currentKeystoneSeason(api, dynamicNs),
     settle(api(`${base}/professions`)),
   ]);
+  // Forever profiles have no active_spec; the active one is among the specializations.
   const activeSpec = profile.active_spec?.name
     // A group lists every tree with points in it, in tree order; the spec is the one with the most.
     ?? specs?.specialization_groups?.find((g) => g.is_active)?.specializations
@@ -417,7 +419,8 @@ async function fetchCharacter(api, c) {
   // SD models only exist on Forever; anywhere else (or if it's missing) the HD one is used.
   const original = (c.sd && asset('main-sd-raw')) || asset('main-raw') || asset('main');
   const portrait = (c.sd && asset('avatar-sd')) || asset('avatar');
-  const [art, avatar] = await Promise.all([settle(renderFor(original)), settle(avatarFor(portrait))]);
+  const [art, avatar, talents] = await Promise.all([settle(renderFor(original)), settle(avatarFor(portrait)),
+    settle(talentsFor(api, staticNs, c, specs, profile.active_spec?.id, TALENT_DIR))]);
 
   return {
     // Forever splits the name: name is the first name, surname the last.
@@ -447,12 +450,14 @@ async function fetchCharacter(api, c) {
     raids: buildRaids(tier, raids),
     equipment: await Promise.all((equipment?.equipped_items ?? []).map((item) => buildItem(api, staticNs, item))),
     professions: buildProfessions(professions),
+    talents, // the address of their trees (see talents.mjs)
     profileUrl: armoryUrl(c),
   };
 }
 
 await rm(RENDER_DIR, { recursive: true, force: true });
 await mkdir(RENDER_DIR, { recursive: true });
+await startTalents(TALENT_DIR);
 
 const characters = loadCharacterList();
 const tokens = {};
@@ -474,6 +479,7 @@ for (const c of characters) {
   }
 }
 
+await keepIcons(TALENT_DIR);
 await mkdir(OUT_DIR, { recursive: true });
 await writeFile(OUT_FILE, JSON.stringify({ characters: results }, null, 2));
 console.log(`Wrote ${results.length} character(s) to src/data/generated/modern.json`);

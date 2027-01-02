@@ -34,6 +34,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     <div class="people" role="group" aria-label="Person"></div>
     <div id="view"></div>
     <p class="notice panel" role="status" hidden></p>
+    <div class="ttip" id="ttip" role="tooltip" hidden></div>
     <noscript><p class="panel empty muted">Turn on JavaScript to see the characters.</p></noscript>
   </div>
   <script type="application/json" id="data" set:html={data} />
@@ -107,7 +108,9 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   const NO_ICON = ' data-wh-iconize-link="false"'; // for links that have a picture already
   const gem = (g: any) => (g ? `<a class="gem" href="${wowhead(`item=${Number(g.id)}`)}" target="_blank" rel="noopener"${NO_ICON} aria-label="${esc(g.name)}"><img src="${esc(g.icon ?? iconUrl())}" alt=""></a>` : '<span class="gem" title="Empty Socket"></span>');
   // The link tells Wowhead how the item is worn (upgrades, enchant, gems), for its tooltip.
+  const itemIcons = new Map<number, string>(); // the Aethernal server sends no pictures: Wowhead's, once it has added them (bigIcons)
   const item = (c: any, i: any) => {
+    const icon = i.icon ?? itemIcons.get(Number(i.id));
     const p = new URLSearchParams();
     if (i.bonus?.length) p.set('bonus', i.bonus.join(':'));
     if (i.itemLevel > 1) p.set('ilvl', i.itemLevel);
@@ -121,7 +124,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     // An enchant shows what put it on, or else the piece itself, which lists it too.
     const enchLink = i.enchantLink ? `href="${wowhead(esc(i.enchantLink))}" target="_blank" rel="noopener"` : link;
     const info = (i.itemLevel > 1 ? `<b>${i.itemLevel}</b>` : '') + gems.map(gem).join('') + (i.enchantName ? `<a class="ench" ${enchLink}${NO_ICON}>${esc(i.enchantName)}</a>` : '');
-    return `<li style="--q:${qualityVar(i.quality)}"><a class="item" ${link}${i.icon ? NO_ICON : ''}>${i.icon ? `<img class="pic" src="${esc(i.icon)}" alt="">` : ''}<span class="iname">${esc(i.name)}</span></a>${info ? `<p>${info}</p>` : ''}</li>`;
+    return `<li style="--q:${qualityVar(i.quality)}"><a class="item" ${link}${icon ? NO_ICON : ''}>${icon ? `<img class="pic" src="${esc(icon)}" alt="">` : ''}<span class="iname">${esc(i.name)}</span></a>${info ? `<p>${info}</p>` : ''}</li>`;
   };
   const gear = (c: any, slots: string[]) => slots.map((s) => c.equipment?.find((i: any) => i.slot === s)).filter(Boolean).map((i) => item(c, i)).join('');
 
@@ -149,31 +152,162 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     const n = slug(name);
     return `/images/professions/${!PROF_BARS.has(n) ? 'default' : game === 'forever' && FOREVER_BARS.has(n) ? `${n}-forever` : n}.webp`;
   };
-  // Phones fold every part of a character away. What someone opens stays open on every character, and next time too.
-  const FOLDS = 'wow-open';
-  const opened = new Set<string>([load(local, FOLDS) ?? []].flat());
-  const fold = (name: string, note = '') => `<button type="button" class="fold" data-fold="${name}" aria-expanded="${opened.has(name)}"><span>${name}</span>${note}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>`;
-  const folded = (name: string) => (opened.has(name) ? 'foldable open' : 'foldable');
+  // What's under the character is in tabs. Phones have one for the gear too, which wider screens show around the
+  // character, and one for the cooldowns, which have their own box there. The one picked stays open on every
+  // character that has it, and next time too.
+  const TAB = 'wow-tab', PROGRESS = 'Mythic+ & Raids';
+  let tab: string = load(local, TAB) ?? '';
+  const tabsOf = (c: any) => [
+    phone.matches && c.equipment?.length && 'Gear',
+    c.professions?.length && 'Professions',
+    c.talents && 'Talents',
+    phone.matches && c.relay?.cooldowns?.length && 'Cooldowns',
+    atCap(c) && (c.mythicPlus?.runs?.length || c.raids?.raids?.length) && PROGRESS,
+  ].filter(Boolean) as string[];
+  const openTab = (c: any) => { const names = tabsOf(c); return names.includes(tab) ? tab : names[0]; };
+  const tabs = (c: any) => {
+    const names = tabsOf(c), on = openTab(c), now = Date.now() / 1000;
+    const ready = (c.relay?.cooldowns ?? []).filter((d: any) => d.ready <= now).length;
+    return names.length ? `<div class="tabs">${names.map((n) => `<button type="button" data-tab="${esc(n)}" aria-pressed="${n === on}"><span>${phone.matches && n === PROGRESS ? 'M+ & Raids' : esc(n)}</span>${n === 'Cooldowns' && ready ? `<small class="ok" title="Ready">${ready}</small>` : ''}</button>`).join('')}</div>` : '';
+  };
   // Primary professions on one row, secondary ones on a smaller row under it.
   const professions = (c: any) => {
     const list = c.professions ?? [];
     const row = (cls: string, ps: any[]) => ps.length ? `<div class="profs ${cls}" style="--n:${cls === 'pri' ? 2 : ps.length}">${ps.map((p) => `<div class="prof">
       <img src="${iconUrl(PROF_ICONS[p.name])}" alt=""><div><p><span>${esc(p.name)}</span><span>${p.skill}${p.max ? `<small> / ${p.max}</small>` : ''}</span></p>${p.max ? `<i class="bar"><i style="background-image:url(${profBar(p.name)});clip-path:inset(0 ${Math.max(0, 100 - 100 * p.skill / p.max)}% 0 0)"></i></i>` : ''}</div></div>`).join('')}</div>` : '';
-    return list.length ? `<section class="professions ${folded('Professions')}">${fold('Professions')}<h3>Professions</h3>${row('pri', list.filter((p: any) => !p.secondary))}${row('sec', list.filter((p: any) => p.secondary))}</section>` : '';
+    return list.length ? `<section class="professions">${row('pri', list.filter((p: any) => !p.secondary))}${row('sec', list.filter((p: any) => p.secondary))}</section>` : '';
   };
-  const panels = (c: any) => {
-    const out: string[] = [];
-    const now = Date.now() / 1000;
-    const ready = (c.relay?.cooldowns ?? []).filter((d: any) => d.ready <= now).length;
-    if (c.relay?.cooldowns?.length) out.push(`<section class="own-cds ${folded('Cooldowns')}">${fold('Cooldowns', ready ? `<span class="ok">${ready} Ready</span>` : '')}<h3>Cooldowns</h3><table>${c.relay.cooldowns.map((d: any) =>
-      `<tr><td>${bubble(c, d)}${cdLink(d)}</td><td data-ready="${d.ready}" class="${d.ready <= now ? 'ok' : ''}">${cooldownLabel(d.ready - now)}</td></tr>`).join('')}</table></section>`);
-    if (atCap(c) && c.mythicPlus?.runs?.length) out.push(`<section class="${folded('Mythic+')}">${fold('Mythic+')}<h3>Mythic+</h3><table>${c.mythicPlus.runs.map((r: any) =>
-      `<tr><td>${esc(r.dungeon)}</td><td>${r.level ? `+${r.level}` : '–'}</td><td style="color:${esc(r.color ?? '')}">${r.rating ?? '–'}</td></tr>`).join('')}</table></section>`);
-    if (atCap(c) && c.raids?.raids?.length) out.push(`<section class="${folded('Raids')}">${fold('Raids')}<table><tr class="th"><td><h3>Raids</h3></td><td>LFR</td><td>N</td><td>H</td><td>M</td></tr>${c.raids.raids.map((r: any) =>
-      `<tr><td>${esc(r.name)}</td>${['LFR', 'NORMAL', 'HEROIC', 'MYTHIC'].map((d) => r.progress.find((p: any) => p.difficulty === d)).map((p: any) => p ? `<td class="${p.killed === 0 ? 'dim' : p.killed === p.total ? 'ok' : ''}">${p.killed}/${p.total}</td>` : '<td class="dim">–</td>').join('')}</tr>`).join('')}</table></section>`);
-    return out.length ? `<div class="panels">${out.join('')}</div>` : '';
+  // Talent trees (scripts/talents.mjs), loaded the first time they're opened. Every spec the character has is
+  // there, in the game's order, and the active one is open.
+  const trees = new Map<string, any[] | null>(); // null while loading
+  const specPicked = new Map<string, number>(), treePicked = new Map<string, number>();
+  const classic = () => game === 'forever' || game === 'aethernal'; // three trees a class, rather than class, hero and spec
+  // The Aethernal server sends a spell for each rank, for Wowhead's tooltip. Battle.net's talents get ours (showTip).
+  const node = (n: any, t: number) => {
+    const inner = `<span>${n.about.slice(0, n.type === 'choice' && !n.chosen ? 2 : 1).map((a: any) => `<img src="${esc(a.icon ?? iconUrl())}" alt="" loading="lazy">`).join('')}</span>${n.max > 1 ? `<b>${Number(n.rank)}/${Number(n.max)}</b>` : ''}`;
+    const attrs = `class="tn ${esc(n.type)}${n.rank ? ' has' : ''}${n.rank && n.rank < n.max ? ' part' : ''}" style="--x:${Number(n.x)};--y:${Number(n.y)}" aria-label="${esc(n.about[0].name)}, ${Number(n.rank)}/${Number(n.max)}"`;
+    return n.spells ? `<a ${attrs} href="${wowhead(`spell=${Number(n.spells[Math.max(0, n.rank - 1)])}`)}" target="_blank" rel="noopener"${NO_ICON}>${inner}</a>` : `<button type="button" ${attrs} data-node="${t} ${Number(n.id)}">${inner}</button>`;
+  };
+  // The room each tree gets, the same whatever the spec, so nothing moves from one to the next.
+  const slotOf = (t: any) => (game === 'forever' ? [4, 7] : game === 'aethernal' ? [4, 11] : [[9, 10], [4, 5], [9, 11]][t.slot]);
+  const drawTree = (t: any, i: number, on: boolean) => {
+    const at = new Map<number, any>(t.nodes.map((n: any) => [n.id, n]));
+    const [cols, rows] = slotOf(t);
+    // Narrower trees sit in the middle: a spec's by the talent on its own at the bottom, as some have a side wider than the other.
+    const middle = t.slot === 2 ? t.nodes.reduce((low: any, n: any) => (n.y > low.y ? n : low)).x : Math.max(...t.nodes.map((n: any) => n.x)) / 2;
+    const shift = classic() ? 0 : (cols - 1) / 2 - middle;
+    const lines = t.nodes.flatMap((n: any) => n.to.map((id: number) => [n, at.get(id)])).sort(([a, b]: any, [c, d]: any) => Number(a.rank && b.rank) - Number(c.rank && d.rank));
+    return `<div class="tree${on ? ' on' : ''}" style="--cols:${cols};--rows:${rows};--shift:${shift};--slot:${t.slot + 1}"><h4>${esc(t.name)}${t.points != null ? ` <span>${t.points}</span>` : ''}</h4><div class="grid">
+      <svg viewBox="0 0 ${cols} ${rows}" preserveAspectRatio="none" aria-hidden="true">${lines.map(([a, b]: any) => `<line x1="${a.x + shift + 0.5}" y1="${a.y + 0.5}" x2="${b.x + shift + 0.5}" y2="${b.y + 0.5}"${a.rank && b.rank ? ' class="lit"' : ''}/>`).join('')}</svg>
+      ${t.nodes.map((n: any) => node(n, i)).join('')}</div></div>`;
+  };
+  let talentRoom = 520; // the height of the last trees shown
+  const specOn = (c: any) => specPicked.get(c.talents) ?? Math.max(0, trees.get(c.talents)?.findIndex((b: any) => b.active) ?? 0); // the active one until another is picked
+  const shownBuild = (c: any) => trees.get(c.talents)?.[specOn(c)];
+  const talentTrees = (c: any) => {
+    const builds = trees.get(c.talents), build = shownBuild(c);
+    // Takes the room the trees will, so the page doesn't shrink and grow back.
+    if (!build) return `<p class="muted" style="min-height:${talentRoom}px">${builds ? "The talents couldn't be loaded. Open another tab and come back to try again." : 'Loading…'}</p>`;
+    // Phones show one tree at a time: in the older games, the one with the most points until another is picked.
+    const main = classic() ? build.trees.reduce((best: any, x: any) => (x.points > best.points ? x : best)).slot : 0;
+    const t = Math.max(0, build.trees.findIndex((x: any) => x.slot === (treePicked.get(c.talents) ?? main)));
+    const choice = (cls: string, attr: string, names: string[], on: number, ids = names.map((_, i) => i)) => `<div class="${cls}">${names.map((n, i) => `<button type="button" ${attr}="${ids[i]}" aria-pressed="${i === on}" style="--slot:${ids[i] + 1}">${n}</button>`).join('')}</div>`;
+    return (builds.length > 1 ? choice('specs', 'data-spec', builds.map((b) => esc(b.name) + (b.active ? ' <small>Active</small>' : '')), specOn(c)) : '')
+      + choice(`which ${classic() ? 'classic' : ''}`, 'data-tree', build.trees.map((x: any) => (classic() ? esc(x.name) : ['Class', 'Hero', 'Spec'][x.slot])), t, build.trees.map((x: any) => x.slot))
+      + `<div class="trees ${classic() ? 'classic' : ''}">${build.trees.map((x: any, i: number) => drawTree(x, i, i === t)).join('')}</div>`;
+  };
+  const talents = (c: any) => (c.talents ? `<section class="talents" data-talents="${esc(c.talents)}"><div class="tal">${talentTrees(c)}</div></section>` : '');
+  const openChar = () => { const at = view.querySelector<HTMLElement>('.talents')?.dataset.talents; return at && roster().find((c) => c.talents === at); };
+  const showTalents = () => {
+    const c = openChar();
+    hideTip();
+    if (c) keepPlace(() => { const tal = view.querySelector<HTMLElement>('.tal')!; tal.innerHTML = talentTrees(c); fit(); if (shownBuild(c)) talentRoom = tal.offsetHeight; });
+  };
+  const loadTrees = async (at: string) => {
+    if (trees.get(at)?.length || trees.get(at) === null) return;
+    trees.set(at, null);
+    try {
+      const res = await fetch(at);
+      if (!res.ok) throw new Error();
+      trees.set(at, await res.json());
+    } catch { trees.set(at, []); }
+    if (openChar()?.talents === at) showTalents();
+  };
+  // The open character's, then the rest of the list's, so those are there when they're picked.
+  const loadTalents = async () => {
+    const c = openChar();
+    if (!c || (phone.matches && !who)) return; // phones showing only the list
+    if (trees.get(c.talents)?.length) talentRoom = view.querySelector<HTMLElement>('.tal')!.offsetHeight;
+    await loadTrees(c.talents);
+    for (const x of groups().find((g) => g.owner === c.owner)?.chars ?? []) if (x.talents) loadTrees(x.talents);
   };
 
+  // A talent's tooltip: the armory's words for the rank they have, and for the next one.
+  const tip = document.querySelector<HTMLElement>('.ttip')!;
+  const hideTip = () => {
+    tip.hidden = true;
+    view.querySelector('[aria-describedby="ttip"]')?.removeAttribute('aria-describedby');
+  };
+  const showTip = (b: HTMLElement) => {
+    const [t, id] = b.dataset.node!.split(' ').map(Number);
+    const c = openChar(), n = c && shownBuild(c)?.trees[t]?.nodes.find((x: any) => x.id === id);
+    if (!n) return;
+    const text = (s: string) => esc(s.trim()).replace(/(&#13;|&#10;|\r|\n)+/g, '<br>');
+    tip.innerHTML = n.about.map((a: any, i: number) => {
+      const got = n.type === 'choice' ? n.rank && (!n.chosen || i === 0) : n.rank;
+      return `<div class="${got ? '' : 'off'}"><h5>${esc(a.name)}</h5>
+        <p class="rk">${n.type === 'choice' ? (n.chosen && i === 0 ? 'Picked' : n.chosen ? 'Other Choice' : 'Choice') : `Rank ${n.rank}/${n.max}`}</p>
+        ${[[a.cost, a.range], [a.cast, a.cooldown]].map((l) => l.filter(Boolean)).filter((l) => l.length).map((l) => `<p class="two">${l.map((s) => `<span>${esc(s)}</span>`).join('')}</p>`).join('')}
+        <p class="tx">${text(a.texts[Math.max(0, (n.type === 'choice' ? 1 : n.rank) - 1)] ?? '')}</p>
+        ${n.type !== 'choice' && n.rank && a.texts[n.rank] ? `<p class="next">Next Rank</p><p class="tx">${text(a.texts[n.rank] ?? '')}</p>` : ''}</div>`;
+    }).join('');
+    view.querySelector('[aria-describedby="ttip"]')?.removeAttribute('aria-describedby');
+    b.setAttribute('aria-describedby', 'ttip');
+    tip.hidden = false;
+    const r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, edge = 8;
+    const clamp = (v: number, max: number) => Math.max(edge, Math.min(v, max - edge));
+    const beside = r.right + edge + w < innerWidth - edge ? r.right + edge : r.left - edge - w;
+    // Beside the talent, or above or under it where there's no room (phones).
+    const fits = beside >= edge;
+    tip.style.left = `${fits ? beside : clamp(r.left + r.width / 2 - w / 2, innerWidth - w)}px`;
+    tip.style.top = `${fits ? clamp(r.top + r.height / 2 - h / 2, innerHeight - h) : r.top - edge - h >= 64 ? r.top - edge - h : clamp(r.bottom + edge, innerHeight - h)}px`;
+  };
+  const nodeAt = (e: Event) => (e.target as Element).closest?.<HTMLElement>('[data-node]');
+  const byKeyboard = () => view.querySelector<HTMLElement>('[data-node]:focus-visible');
+  for (const on of ['pointerover', 'click']) view.addEventListener(on, (e) => { const b = nodeAt(e); if (b) showTip(b); else if (on === 'pointerover') hideTip(); });
+  view.addEventListener('focusin', () => { const b = byKeyboard(); if (b) showTip(b); });
+  view.addEventListener('pointerleave', hideTip);
+  view.addEventListener('focusout', hideTip);
+  window.addEventListener('scroll', () => { const b = !tip.hidden && byKeyboard(); if (b) showTip(b); else hideTip(); }, { passive: true }); // moving to a talent can scroll the page
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
+
+  const cooldowns = (c: any) => {
+    const now = Date.now() / 1000;
+    return `<div class="panels"><section class="own-cds"><table>${c.relay.cooldowns.map((d: any) =>
+      `<tr><td>${bubble(c, d)}${cdLink(d)}</td><td data-ready="${d.ready}" class="${d.ready <= now ? 'ok' : ''}">${cooldownLabel(d.ready - now)}</td></tr>`).join('')}</table></section></div>`;
+  };
+  const progress = (c: any) => {
+    const out: string[] = [];
+    if (atCap(c) && c.mythicPlus?.runs?.length) out.push(`<section><h3>Mythic+</h3><table>${c.mythicPlus.runs.map((r: any) =>
+      `<tr><td>${esc(r.dungeon)}</td><td>${r.level ? `+${r.level}` : '–'}</td><td style="color:${esc(r.color ?? '')}">${r.rating ?? '–'}</td></tr>`).join('')}</table></section>`);
+    if (atCap(c) && c.raids?.raids?.length) out.push(`<section><table><tr class="th"><td><h3>Raids</h3></td><td>LFR</td><td>N</td><td>H</td><td>M</td></tr>${c.raids.raids.map((r: any) =>
+      `<tr><td>${esc(r.name)}</td>${['LFR', 'NORMAL', 'HEROIC', 'MYTHIC'].map((d) => r.progress.find((p: any) => p.difficulty === d)).map((p: any) => p ? `<td class="${p.killed === 0 ? 'dim' : p.killed === p.total ? 'ok' : ''}">${p.killed}/${p.total}</td>` : '<td class="dim">–</td>').join('')}</tr>`).join('')}</table></section>`);
+    return `<div class="panels">${out.join('')}</div>`;
+  };
+
+  const tabbed = (c: any) => ({ Professions: professions, Talents: talents, Cooldowns: cooldowns, [PROGRESS]: progress } as Record<string, (c: any) => string>)[openTab(c)]?.(c) ?? '';
+  let inStage: any; // the character drawn
+  // Only what's in the tabs changes, and the page keeps its length, so nothing else on screen moves.
+  const showTab = () => keepPlace(() => {
+    const on = openTab(inStage);
+    hideTip();
+    view.querySelectorAll<HTMLElement>('.tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === on)));
+    view.querySelector('.doll')!.classList.toggle('geared', on === 'Gear');
+    view.querySelector('.tabbed')!.innerHTML = tabbed(inStage);
+    loadTalents();
+    fit();
+    (window as any).$WowheadPower?.refreshLinks?.();
+  }, true);
   const stage = (c: any) => {
     const f = c.figure ?? FIG;
     // What Battle.net always has comes first; what the addon adds goes on a second line.
@@ -186,6 +320,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
       c.relay?.seconds != null && ['Played', playedLabel(c.relay.seconds)],
     ]].map((line) => line.filter(Boolean)).filter((line) => line.length) as [string, any][][];
     const weapons = gear(c, ['Main Hand', 'Off Hand', 'Ranged', 'Ammo']);
+    inStage = c;
     return `<article class="stage" style="--class:${classColor(c.className)}">
       <button type="button" class="back">Back to ${esc(owner)}'s Characters</button>
       <header>
@@ -194,15 +329,15 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
           ${c.guild ? `<p class="guild">${c.guildUrl ? `<a href="${esc(c.guildUrl)}" target="_blank" rel="noopener" title="Open the guild in the Armory">&lt;${esc(c.guild)}&gt;</a>` : `&lt;${esc(c.guild)}&gt;`}</p>` : ''}</div>
         <div class="facts">${facts.map((line) => `<dl>${line.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`).join('')}</div>
       </header>
-      <div class="doll ${folded('Gear')}">
+      <div class="doll${openTab(c) === 'Gear' ? ' geared' : ''}">
         <div class="art">${c.render ? `<img src="${esc(c.render)}" data-original="${esc(c.original)}" data-class="${esc(c.className)}" alt="${esc(c.name)}" style="--fx:${f.centerX};--s:${scale(f)};--foot:${f.top + f.height}">` : noArt(c)}</div>
-        ${c.equipment?.length ? fold('Gear') : ''}
+        ${phone.matches ? tabs(c) : ''}
         <ul class="gear">${gear(c, LEFT)}</ul>
         <ul class="gear right">${gear(c, RIGHT)}</ul>
         ${weapons ? `<ul class="gear weapons">${weapons}</ul>` : ''}
       </div>
-      ${professions(c)}
-      ${panels(c)}
+      ${phone.matches ? '' : tabs(c)}
+      <div class="tabbed">${tabbed(c)}</div>
     </article>`;
   };
 
@@ -283,7 +418,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   // Names shrink to fit their spot rather than being cut off, down to 10px.
   const fit = () => {
     peek();
-    const els = [...document.querySelectorAll<HTMLElement>('.people span, .people small, .nm, .pick .cl, .cdg h4 a, .cdc, .stage h2, .stage header p, .iname, .ench, .prof p, .panels td:first-child')];
+    const els = [...document.querySelectorAll<HTMLElement>('.people span, .people small, .tabs span, .specs button, .which button, .nm, .pick .cl, .cdg h4 a, .cdc, .stage h2, .stage header p, .iname, .ench, .prof p, .panels td:first-child')];
     els.forEach((el) => { el.style.fontSize = ''; });
     for (let pass = 0; pass < 3; pass++) {
       const over = els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => [el, Math.max(10, Math.floor(parseFloat(getComputedStyle(el).fontSize) * el.clientWidth / el.scrollWidth * 2) / 2)] as const);
@@ -291,9 +426,17 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
       over.forEach(([el, size]) => { el.style.fontSize = `${size}px`; });
     }
   };
+  // Wowhead's small icons on gear make way for big ones, like the gear that comes with its picture.
+  const bigIcons = () => view.querySelectorAll<HTMLAnchorElement>('.gear .item:not(:has(.pic))').forEach((a) => {
+    const small = a.querySelector<HTMLElement>('.iconsmall'), name = small?.querySelector('ins')?.style.backgroundImage.match(/\/small\/([^/]+)\.jpg/)?.[1];
+    if (!name) return;
+    const pic = Object.assign(new Image(), { className: 'pic', alt: '', src: iconUrl(name) });
+    itemIcons.set(Number(a.href.match(/item=(\d+)/)?.[1]), pic.src);
+    small!.replaceWith(pic);
+  });
   // Wowhead adds its icons a moment later, which takes some of the width.
   let refit = 0;
-  new MutationObserver((ms) => { if (ms.some((m) => (m.target as Element).closest?.('.gear, .tracked'))) { clearTimeout(refit); refit = window.setTimeout(fit, 60); } }).observe(view, { subtree: true, attributes: true, attributeFilter: ['class', 'data-wh-icon-added'] });
+  new MutationObserver((ms) => { if (ms.some((m) => (m.target as Element).closest?.('.gear, .tracked'))) { clearTimeout(refit); refit = window.setTimeout(() => { bigIcons(); fit(); }, 60); } }).observe(view, { subtree: true, attributes: true, attributeFilter: ['class', 'data-wh-icon-added'] });
   window.addEventListener('resize', fit);
   document.fonts.ready.then(fit);
 
@@ -302,12 +445,23 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     const el = document.activeElement as HTMLElement | null;
     if (!el || !(view.contains(el) || peopleBar.contains(el))) return () => {};
     const root = view.contains(el) ? view : peopleBar;
-    const sel = el.tagName.toLowerCase() + ['class', 'href', 'data-pick', 'data-char', 'data-cd', 'data-alert', 'data-fold'].filter((a) => el.hasAttribute(a)).map((a) => `[${a}="${CSS.escape(el.getAttribute(a)!)}"]`).join('');
+    const sel = el.tagName.toLowerCase() + ['class', 'href', 'data-pick', 'data-char', 'data-cd', 'data-alert', 'data-tab'].filter((a) => el.hasAttribute(a)).map((a) => `[${a}="${CSS.escape(el.getAttribute(a)!)}"]`).join('');
     const at = [...root.querySelectorAll(sel)].indexOf(el);
     return () => root.querySelectorAll<HTMLElement>(sel)[at]?.focus({ preventScroll: true });
   };
+  // Whatever gets drawn, the page stays where it's scrolled to: something shorter gets room under it to make up
+  // for it. `whole` keeps all of the page's length, unless it's at the top.
+  const keepPlace = (draw: () => void, whole = false) => {
+    const y = scrollY, before = view.offsetHeight;
+    view.style.minHeight = `${before}px`; // never shorter in between, which would scroll it
+    draw();
+    const drawn = (view.lastElementChild?.getBoundingClientRect().bottom ?? 0) - view.getBoundingClientRect().top;
+    const needed = whole ? before : view.offsetHeight - (document.documentElement.scrollHeight - innerHeight - y);
+    view.style.minHeight = y && needed > drawn ? `${needed}px` : '';
+  };
   let shown = '', shownChar = ''; // whose list is on screen, so it keeps its scroll position, and the character open in it
-  const render = () => {
+  const render = () => keepPlace(draw);
+  const draw = () => {
     const gs = groups();
     // Nobody picked yet, or not someone who plays this game: open on the first person.
     const g = gs.find((x) => x.owner.toLowerCase() === owner.toLowerCase()) ?? gs[0];
@@ -335,6 +489,8 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
       ? (unreachable ? 'The Aethernal server is unreachable right now. It may be offline for maintenance.' : aethernal ? 'No characters to show yet.' : 'Contacting the realm…')
       : `${games.find((b) => b.dataset.game === game)!.textContent} characters appear here once they're on Battle.net.`}</p>`;
     view.classList.toggle('opened', Boolean(g && who));
+    hideTip();
+    loadTalents();
     fit();
     tick();
     const on = peopleBar.querySelector<HTMLElement>('[aria-pressed="true"]');
@@ -408,8 +564,9 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   // Phones show one thing at a time: the person's list, then the character. Each opens at its top,
   // and going back to a list returns to the same spot in it.
   const phone = matchMedia('(max-width: 959px)');
+  phone.addEventListener('change', () => { if (drawn) render(); });
   let listY = 0;
-  const jump = (y: number) => { if (phone.matches) scrollTo({ top: y, behavior: 'instant' }); };
+  const jump = (y: number) => { if (phone.matches) { view.style.minHeight = ''; scrollTo({ top: y, behavior: 'instant' }); } };
   // The bubble changes at once, and back again if it couldn't be done.
   const notice = document.querySelector<HTMLElement>('.notice')!;
   let noticeTimer = 0;
@@ -448,14 +605,13 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     else if (b.dataset.game) { if (b.dataset.game !== game) { visit(b.dataset.game); go(); jump(0); } }
     else if (b.dataset.pick != null) { owner = b.dataset.pick; who = ''; listY = 0; go(); jump(0); }
     else if (b.dataset.char) { if (!who) listY = scrollY; pick(b.dataset.char); go(); jump(0); if (phone.matches) view.querySelector<HTMLElement>('.back')?.focus({ preventScroll: true }); }
-    else if (b.dataset.fold) {
-      const open = !opened.delete(b.dataset.fold);
-      if (open) opened.add(b.dataset.fold);
-      save(local, FOLDS, [...opened]);
-      b.setAttribute('aria-expanded', String(open));
-      b.parentElement!.classList.toggle('open', open);
-      fit();
+    else if (b.dataset.spec || b.dataset.tree) {
+      const at = openChar()!.talents, [attr, to] = b.dataset.spec ? ['spec', specPicked] : ['tree', treePicked];
+      to.set(at, Number(b.dataset[attr]));
+      showTalents();
+      view.querySelector<HTMLElement>(`.tal [data-${attr}="${to.get(at)}"]`)?.focus({ preventScroll: true });
     }
+    else if (b.dataset.tab) { tab = b.dataset.tab; save(local, TAB, tab); showTab(); }
     else if (b.classList.contains('back')) { const was = who; who = ''; go(); jump(listY); view.querySelector<HTMLElement>(`.pick[data-char="${CSS.escape(was)}"]`)?.focus({ preventScroll: true }); }
   });
   // Up and Down walk the list, like the game's own screen.
@@ -519,6 +675,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     return {
       ...c, realm: c.hardcore ? 'Hardcore' : 'Aethernal', lastLogin: c.online ? now : c.lastSeen ? +new Date(c.lastSeen) : null,
       profileUrl: `${ARMORY}/character/${encodeURIComponent(c.name)}`, guildUrl: c.guild ? `${ARMORY}/guild/${encodeURIComponent(c.guild)}` : null,
+      talents: c.talents ? new URL(c.talents, live!.dataset.api).href : null,
       relay: c.playedSeconds ? { seconds: c.playedSeconds, money: null, cooldowns: [] } : null,
       professions: (c.professions ?? []).map((p: any) => ({ ...p, secondary: ['Cooking', 'First Aid', 'Fishing'].includes(p.name) })),
       equipment: (c.equipment ?? []).map((i: any) => {
@@ -645,7 +802,16 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   /* The open character: name and stats, then gear around the art, professions and progress. */
   .stage { position: relative; min-width: 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background:
     radial-gradient(60% 480px at 50% 330px, color-mix(in srgb, var(--class) 26%, transparent), transparent), var(--panel); }
-  .stage .back, .fold { display: none; }
+  .stage .back { display: none; }
+  .stage { --pad: 24px; }
+  /* As wide as the panel, shared evenly. */
+  .tabs { position: relative; z-index: 2; display: flex; border-block: 1px solid var(--border); background: var(--panel-alt); }
+  .tabs button { flex: 1 1 0; min-width: 0; display: flex; justify-content: center; align-items: center; gap: 6px; padding: 13px 8px; font-size: 0.9rem; font-weight: 700; color: var(--muted); box-shadow: inset 0 -2px transparent; }
+  .tabs button + button { border-left: 1px solid var(--border); }
+  .tabs button:is(:hover, [aria-pressed='true']) { color: var(--text); }
+  .tabs [aria-pressed='true'] { background: var(--panel); box-shadow: inset 0 -2px var(--accent); }
+  .tabs button:focus-visible { outline-offset: -2px; }
+  .tabs span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .stage header { position: relative; z-index: 2; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 24px; padding: 18px 24px 0; white-space: nowrap; }
   .stage header > div:first-child { min-width: 0; max-width: 100%; }
   .stage h2, .stage header p { margin: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -692,11 +858,10 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   .gear.weapons { grid-column: 1 / -1; min-height: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 36px; padding-top: 24px; }
   .weapons li { margin: 0; min-width: 0; }
 
-  .professions, .panels { border-top: 1px solid var(--border); background: var(--panel); }
+  .professions, .panels { background: var(--panel); }
   .professions, .panels section { min-width: 0; padding: 14px 24px 18px; }
   .professions { position: relative; z-index: 2; }
-  .professions h3, .panels h3 { margin: 0 0 8px; font: 700 0.9rem var(--font-body); letter-spacing: 0; color: var(--text); }
-  .panels h3 { margin-bottom: 6px; }
+  .panels h3 { margin: 0 0 6px; font: 700 0.9rem var(--font-body); letter-spacing: 0; color: var(--text); }
   .profs { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 12px 14px; }
   .profs + .profs { margin-top: 12px; }
   .prof { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; }
@@ -726,6 +891,52 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   .panels .th { color: var(--muted); font-size: 0.75rem; }
   .panels .th td { padding-block: 0; vertical-align: baseline; }
 
+  /* Talent trees: talents on a grid, over the lines that link them. */
+  .talents { position: relative; z-index: 2; min-width: 0; padding: 14px var(--pad) 18px; background: var(--panel); }
+  .tal > p { margin: 0; }
+  .specs, .which { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .specs button, .which button { padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.82rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  :is(.specs, .which) button:is(:hover, [aria-pressed='true']) { color: var(--text); background: var(--panel-alt); }
+  :is(.specs, .which) [aria-pressed='true'] { border-color: var(--accent); }
+  /* The active spec is bold; the word itself is only for screen readers. */
+  .specs button { font-weight: 500; }
+  .specs button:has(small) { position: relative; font-weight: 700; color: #fff; }
+  .specs small { position: absolute; inset: 0 auto auto 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .trees { --node: 27px; --row: 42px; display: grid; grid-template-columns: 9fr 4fr 9fr; align-items: start; gap: 10px; }
+  .trees.classic { --node: 38px; --row: 54px; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .tree { grid-column: var(--slot); min-width: 0; }
+  .tree h4 { display: flex; justify-content: center; gap: 0.3em; margin: 0 0 8px; font: 600 0.85rem var(--font-body); text-align: center; color: var(--text); white-space: nowrap; }
+  .tree h4 span { color: var(--accent); }
+  .classic .tree { padding: 10px 6px; border: 1px solid var(--border); border-radius: 8px; background: rgba(0, 0, 0, 0.22); }
+  .grid { container-type: inline-size; position: relative; height: calc(var(--rows) * var(--row)); }
+  .grid svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .grid line { stroke: #3a4a50; stroke-width: 2; vector-effect: non-scaling-stroke; }
+  .grid .lit { stroke: #e8b923; }
+  .tn { position: absolute; left: calc((var(--x) + var(--shift) + 0.5) / var(--cols) * 100%); top: calc((var(--y) + 0.5) / var(--rows) * 100%); --size: min(var(--node), calc(100cqi / var(--cols) - 4px)); width: var(--size); height: var(--size); margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2); padding: 0; --line: #55656b; }
+  .tn > span { display: flex; width: 100%; height: 100%; padding: 2px; border-radius: 5px; background: var(--line); overflow: hidden; }
+  .tn img { flex: 1; min-width: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 3px; filter: grayscale(1) brightness(0.5); }
+  /* Yellow when maxed, green with points still to go. */
+  .tn.has { --line: #e8b923; }
+  .tn.part { --line: #1eff00; }
+  .tn.has img { filter: none; }
+  /* Modern talents are round when passive; the older games' are all square. */
+  .trees:not(.classic) .tn.passive :is(span, img) { border-radius: 50%; }
+  .tn.choice > span, .tn.choice img:only-child { clip-path: polygon(28% 0, 72% 0, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0 72%, 0 28%); }
+  .tn.choice img { border-radius: 0; }
+  .tn:hover > span { background: #fff; }
+  .tn b { position: absolute; right: -5px; bottom: -6px; padding: 0 3px; border-radius: 3px; background: rgba(0, 0, 0, 0.85); font-size: 0.64rem; line-height: 1.35; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .tn.has b { color: #ffd84a; }
+  .tn.part b { color: #1eff00; }
+  .ttip { position: fixed; z-index: 60; width: max-content; max-width: min(330px, calc(100vw - 16px)); padding: 10px 12px; border: 1px solid #5b6a72; border-radius: 6px; background: rgba(6, 12, 20, 0.97); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6); font-size: 0.82rem; line-height: 1.4; pointer-events: none; }
+  .ttip p, .ttip h5 { margin: 0; }
+  .ttip h5 { font: 700 0.95rem var(--font-body); letter-spacing: 0; color: #fff; }
+  .ttip .rk { color: var(--muted); }
+  .ttip .two { display: flex; justify-content: space-between; gap: 20px; }
+  .ttip .tx { color: #ffd100; }
+  .ttip .next { margin-top: 8px; color: #fff; }
+  .ttip div + div { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .ttip div + .off { opacity: 0.6; }
+
   /* The stats sit against the right edge, beside the name. The header keeps one height with or without
      a second line, so the gear and art stay put from one character to the next. */
   @media (min-width: 1100px) {
@@ -741,8 +952,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   }
   @media (max-width: 1099px) { .doll { grid-template-columns: 210px minmax(0, 1fr) 210px; } .stage header { flex-direction: column; gap: 6px; } }
   @media (min-width: 960px) {
-    /* A character's own cooldowns are only listed on phones; here they're in the cooldowns box. */
-    .panels .own-cds, .panels:not(:has(section:not(.own-cds))) { display: none; }
+    .which { display: none; }
     /* Where the gear columns are narrow, long names may reach a little over the art. */
     .doll { --over: 36px; }
     .gear:not(.weapons, .right) li { margin-right: calc(-1 * var(--over)); }
@@ -767,27 +977,32 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     .select .tracked { margin-top: 14px; }
     .list .pick, .cd { padding-block: 9px; }
     .stage .back { display: block; width: 100%; padding: 12px 16px; text-align: left; font-size: 0.88rem; font-weight: 600; color: var(--accent); border-bottom: 1px solid var(--border); }
-    .stage .back:focus-visible, .stage .fold:focus-visible { outline-offset: -2px; }
+    .stage .back:focus-visible { outline-offset: -2px; }
     .stage header { padding: 14px 16px 0; }
     .stage h2 { font-size: 1.5rem; }
     .facts dd { font-size: 0.85rem; }
 
-    /* Every part folds away. Open ones get a short, faint line under the title, lighter than the ones between parts. */
-    .stage .fold { position: relative; z-index: 2; display: flex; align-items: center; gap: 12px; width: calc(100% + 32px); margin-inline: -16px; padding: 14px 16px; font-size: 0.9rem; font-weight: 700; color: var(--text); }
-    .stage .open > .fold { margin-bottom: 12px; }
-    .open > .fold::after { content: ''; position: absolute; inset: auto 16px 0; height: 1px; background: var(--border); opacity: 0.6; }
-    .fold span:first-child { margin-right: auto; }
-    .fold .ok { font-size: 0.82rem; font-weight: 600; }
-    .fold svg { width: 14px; height: 14px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s; }
-    .open > .fold svg { transform: rotate(180deg); }
-    .foldable:not(.open) > :is(.gear, .profs, table), .foldable > h3, .foldable .th h3 { display: none; }
-    .stage section.foldable { padding: 0 16px; }
-    .stage section.foldable.open { padding-bottom: 16px; }
-    .panels section + section, .doll .fold { border-top: 1px solid var(--border); }
+    .stage { --pad: 16px; }
+    .tree:not(.on) { display: none; }
+    .trees { display: block; }
+    .tree { max-width: 420px; margin-inline: auto; }
+    .which { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .which button { grid-column: var(--slot); padding-inline: 2px; }
+    /* Longer names get more of the width. */
+    .which.classic { display: flex; flex-wrap: nowrap; }
+    .which.classic button { flex: 1 1 auto; min-width: 0; }
+    /* All on one row. */
+    .specs { flex-wrap: nowrap; }
+    .specs button { flex: 1 1 auto; min-width: 0; padding-inline: 2px; }
+    .stage :is(.professions, .panels section) { padding: 14px 16px 16px; }
+    .doll .tabs { margin-inline: -16px; }
+    .tabs button { flex-basis: auto; padding-inline: 4px; font-size: 0.82rem; }
+    .doll:not(.geared) .gear { display: none; }
 
     /* The class colour's glow stops at the end of the art; the parts under it are plain. */
     .doll { display: block; padding: 360px 16px 0; background: linear-gradient(transparent 360px, var(--panel) 360px); }
-    .doll.open { padding-bottom: 8px; }
+    .doll.geared { padding-bottom: 8px; }
+    .doll.geared .tabs { margin-bottom: 8px; }
     .doll .art { --base: 530px; --feet: 338px; }
     .doll .art::after { top: 324px; left: 20%; right: 20%; }
     .gear, .gear.right { min-height: 0; text-align: left; }
@@ -803,6 +1018,7 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   }
   /* The smallest phones, down to 320px. */
   @media (max-width: 380px) {
+    .panels td { padding-left: 7px; }
     .ago { display: none; }
     .ago-short { display: inline; }
     .gear { --pic: 30px; --gap: 6px; }
@@ -812,5 +1028,5 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
   }
   /* No room beside the title: the games get a row of their own. */
   @media (max-width: 340px) { .head { flex-wrap: wrap; } .games { width: 100%; } .games button { flex: 1; } }
-  @media (max-width: 540px) { .head:has(.games > :nth-child(3)) { flex-wrap: wrap; } .games:has(> :nth-child(3)) { width: 100%; } .games:has(> :nth-child(3)) button { flex: 1; } }
+  @media (max-width: 600px) { .head:has(.games > :nth-child(3)) { flex-wrap: wrap; } .games:has(> :nth-child(3)) { width: 100%; } .games:has(> :nth-child(3)) button { flex: 1; } }
 </style>

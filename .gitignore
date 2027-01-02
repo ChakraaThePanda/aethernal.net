@@ -9,6 +9,7 @@ site/src/data/generated/
 # Built during the deploy workflow
 site/public/relay.json
 site/public/renders/
+site/public/talents/
 site/public/AethernalRelay.zip
 
 # The Relay service's local data and its private key
