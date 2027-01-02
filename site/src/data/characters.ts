@@ -73,6 +73,7 @@ export const blizzardCharacters: BlizzardCharacter[] = [
   ///// Sam
   // Modern
   { name: 'Uchai', realm: 'area-52', region: 'us', namespace: 'profile-us', owner: 'Sam' },
+  { name: 'Ukhaibtw', realm: 'area-52', region: 'us', namespace: 'profile-us', owner: 'Sam' },
   // Forever - HD
   { name: 'Uchai Ecksdee', region: 'us', namespace: 'profile-forever-us', owner: 'Sam', game: 'forever', ruleset: 'PVE' },
   ///// Will
