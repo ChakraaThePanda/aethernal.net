@@ -76,6 +76,9 @@ export const blizzardCharacters: BlizzardCharacter[] = [
   { name: 'Ukhaibtw', realm: 'area-52', region: 'us', namespace: 'profile-us', owner: 'Sam' },
   // Forever - HD
   { name: 'Uchai Ecksdee', region: 'us', namespace: 'profile-forever-us', owner: 'Sam', game: 'forever', ruleset: 'PVE' },
+  ///// Frank
+  // Forever - HD
+  { name: 'Kriiptankz First', region: 'us', namespace: 'profile-forever-us', owner: 'Frank', game: 'forever', ruleset: 'PVP' },
   ///// Will
   // Forever - SD
   { name: 'Selven Iam', region: 'us', namespace: 'profile-forever-us', owner: 'Will', game: 'forever', ruleset: 'PVP' },

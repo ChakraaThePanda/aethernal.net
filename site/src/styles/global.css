@@ -133,6 +133,7 @@ button.pill { cursor: pointer; font: inherit; font-size: 0.9rem; }
 [data-owner="Mathew"] { --owner: #8788ee; } /* Warlock purple */
 [data-owner="Will"] { --owner: #f48cba; }   /* Paladin pink */
 [data-owner="Sam"] { --owner: #00ff98; }    /* Monk jade */
+[data-owner="Frank"] { --owner: #c69b6d; }  /* Warrior tan */
 
 /* Some elements set their own display, which would otherwise override the hidden attribute. */
 [hidden] { display: none !important; }
