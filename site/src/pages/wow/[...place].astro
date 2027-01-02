@@ -944,11 +944,15 @@ const description = c ? summary(c) : `Live World of Warcraft character profiles 
     .facts { flex: none; }
     .facts dl { justify-content: flex-end; text-align: right; }
   }
-  /* The list, with the cooldowns under it, is never taller than the open character: longer ones scroll.
+  /* The list, with the cooldowns under it, has the same room whoever is open and whichever tab: as tall as a
+     character with two rows of professions usually is. Longer ones scroll.
      Each takes what it needs, and when both are long they get half each. */
   @media (min-width: 960px) {
-    .side { align-self: stretch; contain: size; display: grid; grid-auto-rows: minmax(0, max-content); gap: 16px; }
-    .list, .tracked { display: flex; flex-direction: column; }
+    .side { height: 818px; display: grid; grid-auto-rows: minmax(0, max-content); gap: 16px; }
+    .list, .tracked { display: flex; flex-direction: column; container-type: inline-size; }
+    /* Sized by the window, with room for a scrollbar on the right, so nothing moves when one shows. */
+    .list h3 { width: 100cqi; }
+    .list .pick, .cdg { width: calc(100cqi - 20px); }
   }
   @media (max-width: 1099px) { .doll { grid-template-columns: 210px minmax(0, 1fr) 210px; } .stage header { flex-direction: column; gap: 6px; } }
   @media (min-width: 960px) {
